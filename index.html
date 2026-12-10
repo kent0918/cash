@@ -45,6 +45,7 @@
     .btn-ghost { background: rgba(255,255,255,0.2); color: white; }
     .btn-copy { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .btn-csv { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .btn-reset-trip { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
 
     /* 狀態提示 */
     .status-badge {
@@ -63,7 +64,7 @@
       font-size: 1rem; font-weight: 700; margin: 0 0 12px 0;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .action-group { display: flex; gap: 6px; align-items: center; }
+    .action-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
     /* 總覽數據格 */
     .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
@@ -132,6 +133,18 @@
     .note-box {
       margin-top: 8px; padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; line-height: 1.5;
     }
+
+    /* 結束旅遊重置面板 */
+    .end-trip-box {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    .end-trip-title { font-size: 0.9rem; font-weight: 700; color: #9a3412; margin-bottom: 6px; }
+    .end-trip-desc { font-size: 0.8rem; color: #7c2d12; margin-bottom: 10px; line-height: 1.45; }
+    .end-trip-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
     /* 底部導覽列 */
     .bottom-nav {
@@ -275,6 +288,22 @@
           </div>
         </div>
         <div id="allRecordsList"></div>
+
+        <!-- 旅遊結束結清清除區 -->
+        <div class="end-trip-box">
+          <div class="end-trip-title">🏁 旅遊結束・結清歸零（準備下次旅遊）</div>
+          <div class="end-trip-desc">
+            若這趟旅程帳目已結清，可先匯出 CSV 留存，再選擇清空帳目（保留成員）或完全重置，並可順便換一組新的同步碼開啟下一趟旅程。
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label style="color:#7c2d12; font-size:0.78rem;">下次旅遊同步碼（選填，留空則沿用目前同步碼）</label>
+            <input type="text" id="nextTripCodeInput" placeholder="例如：JP002、KR003（留空沿用目前同步碼）" style="padding:8px 10px; font-size:0.9rem; background:white;" />
+          </div>
+          <div class="end-trip-actions">
+            <button class="btn-sm btn-reset-trip" onclick="finishTripAndReset(false)">🧹 結清清空帳目（保留成員）</button>
+            <button class="btn-sm" style="background:#fee2e2; color:#b91c1c;" onclick="finishTripAndReset(true)">🔄 完全重置（帳目＋成員歸零）</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -335,9 +364,10 @@
 
     const DEFAULT_FIREBASE_URL = firebaseConfig.databaseURL;
     const ALLOWED_PUBLIC_NODES = ["travelKitRooms", "sync_rooms"];
+    const DEFAULT_MEMBERS = ["我", "AAA", "BBB"];
 
     let state = {
-      members: ["我", "AAA", "BBB"],
+      members: [...DEFAULT_MEMBERS],
       records: []
     };
 
@@ -406,8 +436,9 @@
       }
     }
 
-    function getSyncEndpoint() {
-      return `${firebaseUrl}/${syncNode}/${encodeURIComponent(syncCode)}.json`;
+    function getSyncEndpoint(codeOverride = null) {
+      const targetCode = codeOverride || syncCode;
+      return `${firebaseUrl}/${syncNode}/${encodeURIComponent(targetCode)}.json`;
     }
 
     async function connectSync() {
@@ -439,11 +470,15 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data && Array.isArray(data.members)) {
+          const cleanRemote = {
+            members: data.members,
+            records: Array.isArray(data.records) ? data.records : []
+          };
           const localKey = `trip_data_${syncNode}_${syncCode}`;
           const localRaw = localStorage.getItem(localKey);
-          const remoteRaw = JSON.stringify(data);
+          const remoteRaw = JSON.stringify(cleanRemote);
           if (localRaw !== remoteRaw) {
-            state = data;
+            state = cleanRemote;
             localStorage.setItem(localKey, remoteRaw);
             renderAll();
           }
@@ -456,32 +491,38 @@
       }
     }
 
-    async function pushToCloud() {
-      if (!firebaseUrl || !syncCode) return;
+    async function pushToCloud(targetCode = null) {
+      const activeCode = targetCode || syncCode;
+      if (!firebaseUrl || !activeCode) return;
       try {
         const payload = {
-          ...state,
-          syncCode,
+          members: state.members,
+          records: state.records,
+          syncCode: activeCode,
           updatedAt: new Date().toISOString()
         };
-        const res = await fetch(getSyncEndpoint(), {
+        const res = await fetch(getSyncEndpoint(activeCode), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        document.getElementById('syncStatus').innerText = `🟢 ${syncNode} (${syncCode})`;
+        document.getElementById('syncStatus').innerText = `🟢 ${syncNode} (${activeCode})`;
       } catch (e) {
-        document.getElementById('syncStatus').innerText = `本機/離線 (${syncCode})`;
+        document.getElementById('syncStatus').innerText = `本機/離線 (${activeCode})`;
       }
     }
 
-    function saveLocalData(shouldPush = true) {
-      const key = `trip_data_${syncNode}_${syncCode || 'default'}`;
-      const serialized = JSON.stringify(state);
+    function saveLocalData(shouldPush = true, targetCode = null) {
+      const activeCode = targetCode || syncCode || 'default';
+      const key = `trip_data_${syncNode}_${activeCode}`;
+      const serialized = JSON.stringify({
+        members: state.members,
+        records: state.records
+      });
       localStorage.setItem(key, serialized);
-      if (shouldPush && firebaseUrl && syncCode) {
-        pushToCloud();
+      if (shouldPush && firebaseUrl && activeCode) {
+        pushToCloud(activeCode);
       }
     }
 
@@ -620,6 +661,51 @@
       state.records = [];
       saveLocalData();
       renderAll();
+    }
+
+    // 旅遊結束結清清除功能（支援匯出備份、切換新同步碼、保留或重置成員）
+    async function finishTripAndReset(resetMembers) {
+      const nextCodeInput = document.getElementById('nextTripCodeInput');
+      const nextCode = nextCodeInput ? nextCodeInput.value.trim() : '';
+
+      if (state.records.length > 0) {
+        const wantBackup = confirm('旅遊結束前，要先下載一份 CSV 帳目備份檔嗎？\n按「確定」下載備份，按「取消」直接進入下一步。');
+        if (wantBackup) {
+          exportToCSV();
+        }
+      }
+
+      const modeText = resetMembers
+        ? '「完全重置（清空帳目＋恢復預設成員）」'
+        : '「清空所有帳目（保留目前成員）」';
+      const targetLabel = nextCode
+        ? `並切換至新同步碼「${nextCode}」`
+        : `於目前同步碼「${syncCode || '本機'}」`;
+
+      const confirmMsg = `確認金錢已結清並執行 ${modeText} ${targetLabel} 嗎？\n清除後本機與雲端同步資料將會歸零。`;
+      if (!confirm(confirmMsg)) return;
+
+      if (nextCode) {
+        syncCode = nextCode;
+        localStorage.setItem('trip_sync_code', syncCode);
+        document.getElementById('syncCodeInput').value = syncCode;
+        if (nextCodeInput) nextCodeInput.value = '';
+      }
+
+      state = {
+        members: resetMembers ? [...DEFAULT_MEMBERS] : [...state.members],
+        records: []
+      };
+      selectedParticipants = [...state.members];
+
+      saveLocalData(true, syncCode);
+      renderAll();
+
+      if (firebaseUrl && syncCode) {
+        await connectSync();
+      }
+
+      alert('已完成結清清除，祝下次旅遊愉快！');
     }
 
     function renderFormControls() {

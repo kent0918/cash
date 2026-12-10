@@ -136,7 +136,8 @@
         .hero h1{font-size:18px;}
         .member-row{grid-template-columns:1fr 1fr 80px 34px;}
         .expense-row{grid-template-columns:1fr 1fr;}
-        .expense-row .del{width:100%;}
+        .expense-row .del{width:100%; grid-column:1 / -1;}
+        .member-row>*,.expense-row>*,.cur-row>*{min-width:0;}
         .cur-row{grid-template-columns:1fr 1.2fr 30px;}
         .info-item .k{flex:0 0 74px;}
         .clock b{font-size:21px;}
@@ -634,7 +635,7 @@ function localStorageKey(){
 
 function loadLocal(){
     try{
-        const txt = localStorage.getItem(localStorageKey()) || (syncCode ? localStorage.getItem(LS_KEY) : '');
+        const txt = localStorage.getItem(localStorageKey());
         if(txt) return migrate(JSON.parse(txt));
     }catch(e){}
     return null;
@@ -1612,7 +1613,7 @@ function updateSyncHint(){
 
 function clearAll(btn){
     armConfirm(btn, '再按一次確定清空', () => {
-        try{ localStorage.removeItem(localStorageKey()); }catch(e){}
+        try{ localStorage.removeItem(localStorageKey()); localStorage.removeItem(LS_KEY); }catch(e){}
         state = defaultState();
         renderAll();
     });

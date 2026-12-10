@@ -488,6 +488,17 @@ const LS_KEY = 'travel_kit_v2';
 const LS_GH = 'travel_kit_gh';
 const LS_ME = 'travel_kit_me';
 const LS_FB = 'travel_kit_fb_config';
+/* 內建 Firebase 設定（2026-12-10 已把 kent-workspace 專案設定合併進程式，不用再貼 JSON；若設定頁另存了設定，以設定頁為準） */
+const FB_BUILTIN_CONFIG = {
+  apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
+  authDomain: "kent-workspace.firebaseapp.com",
+  databaseURL: "https://kent-workspace-default-rtdb.firebaseio.com",
+  projectId: "kent-workspace",
+  storageBucket: "kent-workspace.firebasestorage.app",
+  messagingSenderId: "309441104197",
+  appId: "1:309441104197:web:a386212205c7b14a69d62c",
+  measurementId: "G-G5DBDE2989"
+};
 /* Firebase 狀態：同一帳號 = 同一份行程資料（Firestore 文件 travelKit/{uid}） */
 let fbApp = null, fbAuth = null, fbDb = null, fbUser = null, fbUnsub = null;
 let fbLastPushed = '';
@@ -1378,10 +1389,12 @@ function calcTip(){
 function fbGetConfig(){
     try{
         const txt = localStorage.getItem(LS_FB) || '';
-        if(!txt) return null;
-        const c = JSON.parse(txt);
-        if(c && c.apiKey && c.projectId) return c;
+        if(txt){
+            const c = JSON.parse(txt);
+            if(c && c.apiKey && c.projectId) return c;
+        }
     }catch(e){}
+    if(typeof FB_BUILTIN_CONFIG !== 'undefined' && FB_BUILTIN_CONFIG && FB_BUILTIN_CONFIG.apiKey && FB_BUILTIN_CONFIG.projectId) return FB_BUILTIN_CONFIG;
     return null;
 }
 function fbInit(){

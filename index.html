@@ -358,7 +358,7 @@
         </div>
 
         <h2 style="margin-top:24px;">☁️ 同步碼 <span class="hint">填同一組就能多人共用</span></h2>
-        <p class="tip">不用註冊帳號、不用貼設定。跟旅伴約定同一組同步碼（例如 <b>bangkok2027</b>），輸入後就會自動連線同步；留空則只存在這台裝置。</p>
+        <p class="tip">不用註冊帳號、不用貼設定。跟旅伴約定同一組同步碼（例如 <b>bangkok2027</b>），輸入後就會自動連線 Realtime Database 同步；留空則只存在這台裝置。</p>
         <div class="grid" style="margin-top:6px;">
             <div class="field">
                 <label for="sync-code">共用同步碼</label>
@@ -381,7 +381,7 @@
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-database-compat.js"></script>
 <script>
 /* =========================================================
    基礎資料
@@ -469,12 +469,12 @@ const PACK_TEMPLATES = {
 };
 
 /* =========================================================
-   狀態與同步碼設定
+   狀態與同步碼設定（Realtime Database 版）
    ========================================================= */
 const LS_KEY = 'travel_kit_v2';
 const LS_ME = 'travel_kit_me';
 const LS_SYNC_CODE = 'travel_kit_sync_code';
-const SYNC_COLLECTION = 'travelKitRooms';
+const SYNC_ROOT = 'sync_rooms';
 
 const FB_BUILTIN_CONFIG = {
   apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
@@ -487,7 +487,7 @@ const FB_BUILTIN_CONFIG = {
   measurementId: "G-G5DBDE2989"
 };
 
-let fbApp = null, fbDb = null, fbUnsub = null;
+let fbApp = null, fbDb = null, fbRef = null, fbHandler = null;
 let fbLastPushed = '';
 let syncCode = '';
 let state = null;
@@ -551,25 +551,31 @@ function migrate(raw){
     const s = defaultState();
     s.members = []; s.expenses = []; s.packing = [];
 
-    if(Array.isArray(raw.members)) raw.members.forEach(m => {
+    const memberSrc = Array.isArray(raw.members) ? raw.members : (raw.members && typeof raw.members === 'object' ? Object.values(raw.members) : []);
+    memberSrc.forEach(m => {
         if(!m) return;
         s.members.push({id:m.id||uid(), name:m.name||'', pool:Number(m.pool)||0,
             poolCurrency:m.poolCurrency||'TWD', ts:m.ts||nowTs(), by:m.by||'', del:!!m.del});
     });
-    if(Array.isArray(raw.expenses)) raw.expenses.forEach(e => {
+
+    const expenseSrc = Array.isArray(raw.expenses) ? raw.expenses : (raw.expenses && typeof raw.expenses === 'object' ? Object.values(raw.expenses) : []);
+    expenseSrc.forEach(e => {
         if(!e) return;
         s.expenses.push({id:e.id||uid(), date:e.date||'', cat:e.cat||'其他', item:e.item||'',
             cost:Number(e.cost)||0, currency:e.currency||'TWD', payer:e.payer||'公費',
             ts:e.ts||nowTs(), by:e.by||'', del:!!e.del});
     });
-    if(Array.isArray(raw.packing)) raw.packing.forEach(p => {
+
+    const packingSrc = Array.isArray(raw.packing) ? raw.packing : (raw.packing && typeof raw.packing === 'object' ? Object.values(raw.packing) : []);
+    packingSrc.forEach(p => {
         if(!p || !p.text) return;
         s.packing.push({id:p.id||uid(), text:p.text, cat:p.cat||'其他', done:!!p.done,
             custom:!!p.custom, ts:p.ts||nowTs(), by:p.by||'', del:!!p.del});
     });
 
-    if(Array.isArray(raw.currencies) && raw.currencies.length){
-        s.currencies = raw.currencies.filter(c => c && c.code).map(c => ({code:c.code, rate:Number(c.rate)||0}));
+    const curSrc = Array.isArray(raw.currencies) ? raw.currencies : (raw.currencies && typeof raw.currencies === 'object' ? Object.values(raw.currencies) : []);
+    if(curSrc.length){
+        s.currencies = curSrc.filter(c => c && c.code).map(c => ({code:c.code, rate:Number(c.rate)||0}));
     } else if(raw.rate !== undefined && Number(raw.rate) > 0){
         s.currencies = [{code:'THB', rate:Number(raw.rate)}];
     }
@@ -1397,41 +1403,43 @@ function calcTip(){
 }
 
 /* =========================================================
-   雲端同步（同步碼版：填同一組同步碼即可多人共用）
+   雲端同步（Firebase Realtime Database 同步碼版：sync_rooms/$roomId）
    ========================================================= */
 function fbInit(){
-    if(typeof firebase === 'undefined' || !FB_BUILTIN_CONFIG || !FB_BUILTIN_CONFIG.apiKey) return false;
+    if(typeof firebase === 'undefined' || !FB_BUILTIN_CONFIG || !FB_BUILTIN_CONFIG.databaseURL) return false;
     try{
         if(!fbApp){
             fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(FB_BUILTIN_CONFIG);
-            fbDb = firebase.firestore();
+            fbDb = firebase.database();
         }
         return true;
     }catch(e){
-        setSync('err', '雲端連線初始化失敗');
+        setSync('err', 'Realtime Database 初始化失敗');
         return false;
     }
 }
 
-function roomDocRef(){
+function roomDbRef(){
     if(!fbDb || !syncCode) return null;
-    return fbDb.collection(SYNC_COLLECTION).doc(syncCode);
+    return fbDb.ref(`${SYNC_ROOT}/${syncCode}`);
 }
 
 function stopListener(){
-    if(fbUnsub){
-        try{ fbUnsub(); }catch(e){}
-        fbUnsub = null;
+    if(fbRef && fbHandler){
+        try{ fbRef.off('value', fbHandler); }catch(e){}
     }
+    fbRef = null;
+    fbHandler = null;
 }
 
 function startListener(){
     stopListener();
-    const ref = roomDocRef();
+    const ref = roomDbRef();
     if(!ref) return;
-    fbUnsub = ref.onSnapshot((snap) => {
-        if(!snap.exists) return;
-        const d = snap.data() || {};
+    fbRef = ref;
+    fbHandler = (snap) => {
+        if(!snap.exists()) return;
+        const d = snap.val() || {};
         const remote = d.data || d;
         const raw = JSON.stringify(plain(migrate(remote)));
         if(raw === fbLastPushed) return;
@@ -1446,17 +1454,18 @@ function startListener(){
                 setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
             }
         }catch(e){}
-    }, () => {
+    };
+    fbRef.on('value', fbHandler, () => {
         setSync('err', '雲端監聽中斷，請按「從雲端載入」');
     });
 }
 
 async function getRemote(){
-    const ref = roomDocRef();
+    const ref = roomDbRef();
     if(!ref) return null;
-    const snap = await ref.get();
-    if(!snap.exists) return null;
-    const d = snap.data() || {};
+    const snap = await ref.once('value');
+    if(!snap.exists()) return null;
+    const d = snap.val() || {};
     return d.data || d;
 }
 
@@ -1466,7 +1475,7 @@ async function pullRemote(manual){
         return false;
     }
     if(!fbDb && !fbInit()){
-        if(manual) setSync('err', '無法連線雲端');
+        if(manual) setSync('err', '無法連線 Realtime Database');
         return false;
     }
     if(isEditing()){ pendingPull = true; return false; }
@@ -1488,14 +1497,14 @@ async function pullRemote(manual){
         }
         setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
     }catch(e){
-        setSync('err', '雲端讀取失敗，請檢查網路或同步碼');
+        setSync('err', '雲端讀取失敗，請檢查網路或資料庫規則');
     }
     return false;
 }
 
 async function syncNow(){
     if(!syncCode){ persist(); setSync('local', '只存本機'); return; }
-    if(!fbDb && !fbInit()){ setSync('err', '無法連線雲端'); return; }
+    if(!fbDb && !fbInit()){ setSync('err', '無法連線 Realtime Database'); return; }
     if(syncing) return;
     syncing = true;
     setSync('pending', '同步中…');
@@ -1505,12 +1514,12 @@ async function syncNow(){
         persist();
         const payload = plain(state);
         fbLastPushed = JSON.stringify(payload);
-        await roomDocRef().set({
+        await roomDbRef().update({
             code: syncCode,
             data: payload,
             updatedBy: me || '',
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, {merge:true});
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+        });
         setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
         renderRecent();
     }catch(e){
@@ -1558,7 +1567,7 @@ function updateSyncHint(){
     if(syncCode){
         const shareUrl = new URL(location.href);
         shareUrl.searchParams.set('sync', syncCode);
-        el.innerHTML = `目前同步碼：<b>${esc(syncCode)}</b> · 分享網址：<code>${esc(shareUrl.toString())}</code>`;
+        el.innerHTML = `目前同步碼：<b>${esc(syncCode)}</b>（路徑：<code>${SYNC_ROOT}/${esc(syncCode)}</code>） · 分享網址：<code>${esc(shareUrl.toString())}</code>`;
     }else{
         el.innerHTML = '不同行程請用不同同步碼；也可在網址加上 <b>?sync=你的同步碼</b> 直接進入。';
     }

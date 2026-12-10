@@ -1,510 +1,1457 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>✈️ 7日遊旅遊費用【公費/明細雙跨幣別版】</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: #f4f7f6;
-            color: #333;
-            margin: 0;
-            padding: 20px;
-        }
-        .container {
-            max-width: 950px;
-            margin: 0 auto;
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-        }
-        h1, h2 {
-            color: #2c3e50;
-            border-bottom: 2px solid #ecf0f1;
-            padding-bottom: 10px;
-        }
-        .section {
-            margin-bottom: 30px;
-        }
-        p.tip {
-            color: #666; 
-            font-size: 14px;
-            background: #fff9db;
-            padding: 8px 12px;
-            border-left: 4px solid #f59f00;
-            border-radius: 4px;
-        }
-        .config-box {
-            background: #e6f7ff;
-            border: 1px solid #91d5ff;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        .config-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-        .rate-box {
-            background: #eaffea;
-            border: 1px solid #b7eb8f;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            flex-wrap: wrap;
-        }
-        input, select {
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            font-size: 14px;
-            box-sizing: border-box;
-        }
-        button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 10px 15px;
-            font-size: 14px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        button:hover { background-color: #2980b9; }
-        button.btn-danger { background-color: #e74c3c; }
-        button.btn-danger:hover { background-color: #c0392b; }
-        button.btn-success { background-color: #2ecc71; width: 100%; padding: 15px; font-size: 18px; margin-top: 15px;}
-        button.btn-success:hover { background-color: #27ae60; }
-         
-        .member-row {
-            display: grid;
-            grid-template-columns: 2fr 1.5fr 1fr auto;
-            gap: 10px;
-            margin-bottom: 10px;
-            align-items: center;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f766e">
+<title>✈️ 旅遊萬用手冊｜分帳・換算・行李・旅途工具</title>
+<style>
+    :root{
+        --bg:#f1f5f4; --card:#fff; --ink:#1f2933; --sub:#64748b;
+        --line:#e2e8e6; --brand:#0f766e; --brand-2:#0d9488;
+        --accent:#f59e0b; --danger:#e11d48; --ok:#15803d;
+        --radius:14px; --shadow:0 2px 10px rgba(15,60,55,.06);
+    }
+    *{box-sizing:border-box;}
+    body{
+        margin:0; padding:0 0 40px;
+        font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",Roboto,"Helvetica Neue",sans-serif;
+        background:var(--bg); color:var(--ink); font-size:15px; line-height:1.5;
+        -webkit-text-size-adjust:100%;
+    }
+    .wrap{max-width:960px; margin:0 auto; padding:0 14px;}
 
-        .expense-row {
-            display: grid;
-            grid-template-columns: 130px 1.8fr 0.8fr 100px 1.2fr auto;
-            gap: 10px;
-            margin-bottom: 10px;
-            align-items: center;
-        }
-         
-        @media (max-width: 768px) {
-            .member-row { grid-template-columns: 1fr; }
-            .expense-row { grid-template-columns: 1fr; }
-        }
+    /* ---------- hero ---------- */
+    .hero{background:linear-gradient(135deg,#0f766e,#0e7490 60%,#155e75); color:#fff; padding:22px 0 18px;}
+    .hero h1{margin:0; font-size:21px; letter-spacing:.5px;}
+    .hero .sub{margin:6px 0 0; font-size:13px; color:#d1fae5; min-height:19px;}
+    .hero .meta{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+    .chip{background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); border-radius:999px;
+          padding:4px 11px; font-size:12px; color:#f0fdfa; white-space:nowrap;}
+    .chip b{font-weight:600;}
 
-        .result-box {
-            background-color: #e8f4fd;
-            border-left: 5px solid #3498db;
-            padding: 15px;
-            border-radius: 4px;
-            margin-top: 20px;
-        }
-        .summary-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 15px;
-            margin-bottom: 20px;
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-        th { background-color: #f2f2f2; }
-        .positive { color: #27ae60; font-weight: bold; }
-        .negative { color: #c0392b; font-weight: bold; }
-        .save-status {
-            color: #27ae60;
-            font-size: 14px;
-            font-weight: bold;
-            display: inline-block;
-            margin-top: 5px;
-        }
-    </style>
+    /* ---------- tabs ---------- */
+    .tabs{position:sticky; top:0; z-index:20; background:rgba(241,245,244,.94);
+          backdrop-filter:blur(8px); display:flex; gap:6px; padding:8px 0; overflow-x:auto;
+          border-bottom:1px solid var(--line); -webkit-overflow-scrolling:touch;}
+    .tabs::-webkit-scrollbar{display:none;}
+    .tab{flex:0 0 auto; border:1px solid var(--line); background:#fff; color:var(--sub);
+         border-radius:999px; padding:8px 14px; font-size:13.5px; cursor:pointer; white-space:nowrap;
+         font-family:inherit; transition:.15s;}
+    .tab:hover{border-color:#cbd5d3; color:var(--ink);}
+    .tab.active{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600;}
+
+    /* ---------- cards ---------- */
+    .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+          padding:16px; margin-top:14px; border:1px solid #eef3f2;}
+    .card h2{margin:0 0 4px; font-size:16px; display:flex; align-items:center; gap:8px;}
+    .card h2 .hint{font-size:12px; font-weight:400; color:var(--sub);}
+    .card p.tip{margin:8px 0 12px; font-size:12.5px; color:#8a6d3b; background:#fffbeb;
+                border-left:3px solid var(--accent); padding:7px 10px; border-radius:0 6px 6px 0;}
+    .grid{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));}
+    .field{display:flex; flex-direction:column; gap:4px;}
+    .field label{font-size:12px; color:var(--sub); font-weight:600;}
+
+    input,select,textarea{
+        width:100%; padding:9px 10px; border:1px solid #d7dedd; border-radius:9px;
+        font-size:14.5px; font-family:inherit; background:#fff; color:var(--ink);
+    }
+    input:focus,select:focus{outline:2px solid rgba(13,148,136,.35); outline-offset:1px; border-color:var(--brand-2);}
+    input[type=number]{text-align:right;}
+    input[type=date]{min-height:38px;}
+
+    .btn{border:none; border-radius:9px; padding:9px 14px; font-size:14px; font-family:inherit;
+         cursor:pointer; background:var(--brand); color:#fff; transition:.15s; white-space:nowrap;}
+    .btn:hover{background:var(--brand-2);}
+    .btn.ghost{background:#fff; color:var(--brand); border:1px solid #cfdcda;}
+    .btn.ghost:hover{background:#f0fdfa;}
+    .btn.danger{background:#fff; color:var(--danger); border:1px solid #f5d0d8;}
+    .btn.danger:hover{background:#fff1f4;}
+    .btn.block{width:100%; padding:13px; font-size:15.5px; font-weight:600;}
+    .btn.big{background:#111827;}
+    .btn.big:hover{background:#1f2937;}
+    .btnrow{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+
+    /* ---------- rows ---------- */
+    .rows{display:flex; flex-direction:column; gap:8px; margin-bottom:10px;}
+    .row{display:grid; gap:6px; align-items:center; background:#fafcfc; border:1px solid #eef3f2;
+         border-radius:10px; padding:8px;}
+    .member-row{grid-template-columns:1.6fr 1fr 92px 34px;}
+    .expense-row{grid-template-columns:120px 104px 1.5fr 96px 92px 118px 34px;}
+    .cur-row{grid-template-columns:1.2fr 1.1fr 30px;}
+    .del{background:#fff; border:1px solid #f2d7dd; color:var(--danger); border-radius:8px;
+         width:34px; height:34px; font-size:15px; cursor:pointer; padding:0; line-height:1;}
+    .del:hover{background:#fff1f4;}
+
+    /* ---------- result ---------- */
+    .sum{display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+         background:#f8fafb; border:1px solid #eef3f2; border-radius:12px; padding:12px; margin:12px 0;}
+    .sum div{font-size:13px; color:var(--sub);}
+    .sum div span{display:block; font-size:17px; color:var(--ink); font-weight:700; margin-top:2px;
+                  font-variant-numeric:tabular-nums;}
+    table{width:100%; border-collapse:collapse; font-size:13.5px; margin-top:8px;}
+    th,td{padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top;}
+    th{background:#f8fafb; color:var(--sub); font-weight:600; font-size:12.5px; white-space:nowrap;}
+    td.num{text-align:right; font-variant-numeric:tabular-nums;}
+    .pos{color:var(--ok); font-weight:700;}
+    .neg{color:var(--danger); font-weight:700;}
+    .bar{height:8px; border-radius:999px; background:#eef2f1; overflow:hidden; margin-top:5px;}
+    .bar>i{display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#14b8a6,#0ea5e9);}
+    .stat-line{display:flex; justify-content:space-between; gap:10px; font-size:13.5px; margin-top:10px;}
+
+    /* ---------- packing ---------- */
+    .prog{background:#eef2f1; height:9px; border-radius:999px; overflow:hidden; margin:10px 0 4px;}
+    .prog>i{display:block; height:100%; background:linear-gradient(90deg,#0d9488,#22c55e); width:0; transition:width .25s;}
+    .pcat{margin-top:14px;}
+    .pcat h4{margin:0 0 6px; font-size:13px; color:var(--brand); letter-spacing:.3px;}
+    .pitem{display:flex; align-items:center; gap:9px; padding:7px 4px; border-bottom:1px dashed #edf2f1; font-size:14px;}
+    .pitem input{width:19px; height:19px; flex:0 0 19px; accent-color:var(--brand);}
+    .pitem.done span{text-decoration:line-through; color:#a8b3b1;}
+    .pitem span{flex:1;}
+    .pitem button{background:none; border:none; color:#c3cdcb; cursor:pointer; font-size:14px; padding:2px 4px;}
+    .pitem button:hover{color:var(--danger);}
+
+    /* ---------- tools ---------- */
+    .info-list{display:grid; gap:10px; margin-top:10px;}
+    .info-item{display:flex; gap:10px; font-size:14px; align-items:flex-start;}
+    .info-item .k{flex:0 0 88px; color:var(--sub); font-size:12.5px; padding-top:2px;}
+    .clock{display:flex; gap:10px; align-items:baseline;}
+    .clock b{font-size:24px; font-variant-numeric:tabular-nums; letter-spacing:1px;}
+    .clock .tag{font-size:12px; color:var(--sub);}
+    .warn{background:#fff1f2; border:1px solid #fecdd3; color:#9f1239; border-radius:10px;
+          padding:9px 12px; font-size:13.5px; margin-top:10px;}
+    .okbox{background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px;
+           padding:9px 12px; font-size:13.5px; margin-top:10px;}
+
+    details.advanced{border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; background:#fbfdfd;}
+    details.advanced summary{cursor:pointer; font-size:13.5px; color:var(--sub); font-weight:600;}
+    .syncbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--sub); margin-top:8px;}
+    .dot{width:8px; height:8px; border-radius:50%; background:#94a3b8; display:inline-block;}
+    .dot.on{background:#22c55e;}
+    .hintline{font-size:12px; color:var(--sub); margin-top:6px;}
+    .empty{color:var(--sub); font-size:13.5px; padding:10px 0;}
+
+    @media (max-width:640px){
+        body{font-size:14.5px; padding-bottom:30px;}
+        .hero h1{font-size:18px;}
+        .member-row{grid-template-columns:1fr 1fr 80px 34px;}
+        .expense-row{grid-template-columns:1fr 1fr;}
+        .expense-row .del{width:100%;}
+        .cur-row{grid-template-columns:1fr 1.2fr 30px;}
+        .info-item .k{flex:0 0 74px;}
+        .clock b{font-size:21px;}
+    }
+</style>
 </head>
 <body>
 
-<div class="container">
-    <h1 style="text-align: center;">✈️ 泰國旅遊費用分帳計算機 (公費/明細皆支援跨幣別)</h1>
-    
-    <div class="config-box">
-        <h3>🔑 雲端連動設定</h3>
-        <div class="config-grid">
-            <input type="password" id="gh-token" placeholder="GitHub Token 將自動帶入...">
-            <input type="text" id="gh-gist-id" placeholder="Gist ID 將自動帶入...">
+<header class="hero">
+    <div class="wrap">
+        <h1>✈️ 旅遊萬用手冊</h1>
+        <p class="sub" id="trip-line">分帳計算 · 多幣別換算 · 行李清單 · 旅途工具</p>
+        <div class="meta" id="trip-chips"></div>
+    </div>
+</header>
+
+<div class="wrap">
+    <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="split">💰 分帳</button>
+        <button class="tab" data-tab="convert">💱 換算</button>
+        <button class="tab" data-tab="packing">🎒 行李清單</button>
+        <button class="tab" data-tab="tools">🧰 旅途工具</button>
+        <button class="tab" data-tab="setup">⚙️ 設定</button>
+    </nav>
+
+    <!-- ================= 行程設定 ================= -->
+    <section class="card" id="trip-card">
+        <h2>🧭 行程設定 <span class="hint">想去哪、去幾天都自己填</span></h2>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field">
+                <label for="t-name">行程名稱</label>
+                <input type="text" id="t-name" placeholder="例如：曼谷家族旅行">
+            </div>
+            <div class="field">
+                <label for="t-dest">目的地</label>
+                <select id="t-dest"></select>
+            </div>
+            <div class="field">
+                <label for="t-start">出發日期（可留空）</label>
+                <input type="date" id="t-start">
+            </div>
+            <div class="field">
+                <label for="t-end">回程日期（可留空）</label>
+                <input type="date" id="t-end">
+            </div>
         </div>
-        <button type="button" onclick="loadFromGist()">🔄 手動同步/重新載入</button>
-        <span id="save-msg" class="save-status">🔄 正在載入網址設定...</span>
-    </div>
+        <div class="hintline" id="day-line"></div>
+    </section>
 
-    <div class="rate-box">
-        <h3>📈 今日匯率設定 (TWD / THB)</h3>
-        <div>
-            <label for="thb-rate">1 泰銖 (THB) = </label>
-            <input type="number" id="thb-rate" value="0.92" step="0.001" style="width: 90px; text-align: center;"> 元台幣 (TWD)
+    <!-- ================= 分帳 ================= -->
+    <section class="card tab-panel" data-panel="split">
+        <h2>1. 成員與公費 <span class="hint">預繳金額可用台幣或外幣</span></h2>
+        <p class="tip">停止輸入約 1 秒後自動儲存。成員姓名會自動出現在下方「付款人」選單。</p>
+        <div class="rows" id="member-rows"></div>
+        <div class="btnrow">
+            <button class="btn ghost" type="button" onclick="addMember()">➕ 新增成員</button>
         </div>
-        <span style="color: #666; font-size: 13px;">* 範例：若台幣比泰銖大一點點，通常落在 0.90 ~ 0.95 之間。所有泰銖項目將以此匯率自動換算為台幣結算。</span>
-    </div>
-    
-    <div class="section">
-        <h2>1. 朋友成員與公費設定</h2>
-        <p class="tip">請輸入成員名字與預繳公費（<strong>可切換台幣或泰銖</strong>）。停止打字 1.5 秒後自動儲存！</p>
-        <div id="member-container"></div>
-        <button type="button" onclick="addMemberRow('', 0, 'TWD')">➕ 新增成員</button>
-    </div>
-
-    <div class="section">
-        <h2>2. 7日旅遊支出明細</h2>
-        <p class="tip">記錄開銷時，可自由選擇該筆花費是 🇹🇭 泰銖 還是 🇹🇼 台幣，系統會自動轉換！</p>
-        <div id="expense-container"></div>
-        <button type="button" onclick="addExpenseRow('', '', 0, 'THB', '公費')">➕ 新增支出項目</button>
-    </div>
-
-    <button type="button" class="btn-success" onclick="calculateExpenses()">📊 開始計算分帳結果</button>
-
-    <div id="result-section" class="section" style="display:none; margin-top: 30px;">
-        <h2>📝 計算結果明細 (已統一換算為台幣 TWD)</h2>
-        <div class="summary-grid">
-            <div>💰 <b>預收公費總額：</b> <span id="total-pool">0</span> 元</div>
-            <div>💸 <b>公費已支出：</b> <span id="pool-spent">0</span> 元</div>
-            <div>🏦 <b>公費目前剩餘：</b> <span id="pool-remain">0</span> 元</div>
-            <div>🔥 <b>旅程總花費：</b> <span id="total-trip-cost">0</span> 元</div>
-            <div>👤 <b>每人應分攤：</b> <span id="per-person-share">0</span> 元</div>
+        <div class="field" style="max-width:260px; margin-top:12px;">
+            <label for="pot-holder">公費保管人（誰身上帶著公款）</label>
+            <select id="pot-holder"></select>
         </div>
 
-        <h3>💡 最終結算（每人該補錢或退錢 - 台幣）</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>姓名</th>
-                    <th>當初已繳公費 (折合台幣)</th>
-                    <th>個人先行墊付 (折合台幣)</th>
-                    <th>應分攤總額</th>
-                    <th>最終結算結果</th>
-                </tr>
-            </thead>
-            <tbody id="result-table-body"></tbody>
-        </table>
-    </div>
+        <h2 style="margin-top:22px;">2. 支出明細 <span class="hint">每筆自己選幣別</span></h2>
+        <p class="tip">日期可留空；分類只用來做統計。付款人選「公費」代表由公款支付，選名字代表個人先墊。</p>
+        <div class="rows" id="expense-rows"></div>
+        <button class="btn ghost" type="button" onclick="addExpense()">➕ 新增支出</button>
+
+        <button class="btn block big" type="button" style="margin-top:16px;" onclick="calculate()">📊 開始計算分帳</button>
+
+        <div id="result" style="display:none;">
+            <h2 style="margin-top:22px;">📝 結算結果 <span class="hint">全部換算成 TWD</span></h2>
+            <div class="sum" id="sum-box"></div>
+            <h3 style="font-size:14.5px; margin:16px 0 6px;">每人結算</h3>
+            <div style="overflow-x:auto;">
+                <table id="res-table">
+                    <thead>
+                        <tr><th>姓名</th><th style="text-align:right;">繳公費</th><th style="text-align:right;">個人墊付</th><th style="text-align:right;">應分攤</th><th>結果</th></tr>
+                    </thead>
+                    <tbody id="res-body"></tbody>
+                </table>
+            </div>
+            <h3 style="font-size:14.5px; margin:18px 0 6px;">💸 最少轉帳建議 <span class="hint" style="font-weight:400;">照這個轉，筆數最少</span></h3>
+            <div id="settle-box"></div>
+            <h3 style="font-size:14.5px; margin:18px 0 6px;">📈 花費分類</h3>
+            <div id="cat-box"></div>
+            <div class="btnrow" style="margin-top:18px;">
+                <button class="btn ghost" type="button" onclick="copySummary()">📋 複製結算摘要</button>
+                <button class="btn ghost" type="button" onclick="exportCSV()">⬇️ 匯出 CSV</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= 換算 ================= -->
+    <section class="card tab-panel" data-panel="convert" style="display:none;">
+        <h2>💱 即時換算 <span class="hint">用你設定的匯率，離線也能算</span></h2>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field">
+                <label for="cv-amount">金額</label>
+                <input type="number" id="cv-amount" value="1000" inputmode="decimal" oninput="doConvert()">
+            </div>
+            <div class="field">
+                <label for="cv-from">從</label>
+                <select id="cv-from" onchange="doConvert()"></select>
+            </div>
+            <div class="field">
+                <label for="cv-to">到</label>
+                <select id="cv-to" onchange="doConvert()"></select>
+            </div>
+        </div>
+        <div style="text-align:center; margin-top:16px;">
+            <div style="font-size:12.5px; color:var(--sub);" id="cv-rate-line"></div>
+            <div style="font-size:32px; font-weight:800; letter-spacing:.5px; margin-top:6px;" id="cv-result">—</div>
+        </div>
+        <h3 style="font-size:14px; margin:20px 0 4px;">常用金額對照</h3>
+        <div style="overflow-x:auto;">
+            <table><thead><tr><th>金額</th><th style="text-align:right;" id="cv-th-result">換算</th></tr></thead>
+            <tbody id="cv-table"></tbody></table>
+        </div>
+        <p class="hintline">匯率可在「⚙️ 設定」分頁修改或按「抓最新匯率」更新。</p>
+    </section>
+
+    <!-- ================= 行李清單 ================= -->
+    <section class="card tab-panel" data-panel="packing" style="display:none;">
+        <h2>🎒 行李清單 <span class="hint" id="pack-prog-text">0 / 0</span></h2>
+        <div class="prog"><i id="pack-prog"></i></div>
+        <div class="btnrow" style="margin-top:10px;">
+            <select id="pack-template" style="max-width:220px;">
+                <option value="base">➕ 加入：通用必備</option>
+                <option value="tropical">➕ 加入：熱帶／海島</option>
+                <option value="winter">➕ 加入：冬季／寒冷</option>
+                <option value="business">➕ 加入：商務／購物</option>
+            </select>
+            <button class="btn ghost" type="button" onclick="addTemplate()">加入清單</button>
+            <button class="btn danger" type="button" onclick="resetPacking()">重設清單</button>
+        </div>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field">
+                <label for="pack-new">自己加一樣</label>
+                <input type="text" id="pack-new" placeholder="例如：泳鏡" onkeydown="if(event.key==='Enter')addCustomPack()">
+            </div>
+            <div class="field">
+                <label for="pack-cat">分類</label>
+                <select id="pack-cat">
+                    <option>證件</option><option>金錢</option><option>電子</option><option>衣物</option>
+                    <option>盥洗</option><option>藥品</option><option>其他</option>
+                </select>
+            </div>
+        </div>
+        <button class="btn ghost" type="button" style="margin-top:8px;" onclick="addCustomPack()">➕ 加入</button>
+        <div id="pack-list" style="margin-top:14px;"></div>
+    </section>
+
+    <!-- ================= 旅途工具 ================= -->
+    <section class="card tab-panel" data-panel="tools" style="display:none;">
+        <h2>🧰 目的地資訊 <span class="hint" id="tool-dest-name"></span></h2>
+        <div class="info-list" id="dest-info"></div>
+
+        <h2 style="margin-top:22px;">🕐 現在幾點</h2>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field" style="background:#f8fafb; border-radius:10px; padding:10px;">
+                <div class="tag" style="font-size:12px; color:var(--sub);">當地</div>
+                <div class="clock"><b id="clock-dest">--:--</b><span class="tag" id="clock-dest-day"></span></div>
+            </div>
+            <div class="field" style="background:#f8fafb; border-radius:10px; padding:10px;">
+                <div class="tag" style="font-size:12px; color:var(--sub);">台北</div>
+                <div class="clock"><b id="clock-home">--:--</b><span class="tag" id="clock-home-day"></span></div>
+            </div>
+        </div>
+        <div class="hintline" id="tz-diff"></div>
+
+        <h2 style="margin-top:22px;">🛂 護照效期檢查 <span class="hint">多數國家要求 6 個月以上</span></h2>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field">
+                <label for="pp-date">護照到期日</label>
+                <input type="date" id="pp-date" onchange="checkPassport()">
+            </div>
+        </div>
+        <div id="pp-result"></div>
+
+        <h2 style="margin-top:22px;">🧾 帳單／小費分攤</h2>
+        <div class="grid" style="margin-top:10px;">
+            <div class="field"><label for="tip-bill">帳單金額</label>
+                <input type="number" id="tip-bill" value="1000" inputmode="decimal" oninput="calcTip()"></div>
+            <div class="field"><label for="tip-svc">服務費 %</label>
+                <input type="number" id="tip-svc" value="10" inputmode="decimal" oninput="calcTip()"></div>
+            <div class="field"><label for="tip-tax">稅 %</label>
+                <input type="number" id="tip-tax" value="7" inputmode="decimal" oninput="calcTip()"></div>
+            <div class="field"><label for="tip-rate">小費 %</label>
+                <input type="number" id="tip-rate" value="5" inputmode="decimal" oninput="calcTip()"></div>
+            <div class="field"><label for="tip-people">人數</label>
+                <input type="number" id="tip-people" value="4" min="1" inputmode="numeric" oninput="calcTip()"></div>
+        </div>
+        <div class="sum" id="tip-result"></div>
+
+        <h2 style="margin-top:22px;">🚨 急難聯絡</h2>
+        <div class="info-list">
+            <div class="info-item"><div class="k">國內免付費</div><div><b>0800-085-095</b><br><span style="color:#64748b;font-size:12.5px;">外交部緊急聯絡中心，24 小時</span></div></div>
+            <div class="info-item"><div class="k">海外付費</div><div><b>+886-800-085-095</b><br><span style="color:#64748b;font-size:12.5px;">從國外撥回，需自付國際電話費</span></div></div>
+            <div class="info-item"><div class="k">全球免付費</div><div><b>800-0885-0885</b><br><span style="color:#64748b;font-size:12.5px;">僅適用外交部公告的 22 個國家／地區</span></div></div>
+            <div class="info-item"><div class="k">出國前</div><div>外交部領事事務局網站「出國登錄」，或 LINE 官方帳號 <b>@boca.tw</b></div></div>
+        </div>
+    </section>
+
+    <!-- ================= 設定 ================= -->
+    <section class="card tab-panel" data-panel="setup" style="display:none;">
+        <h2>💱 幣別與匯率 <span class="hint">不用匯率也不會壞</span></h2>
+        <p class="tip">只玩台幣就把下面的幣別全部刪掉；要記外幣再新增。匯率意思是「1 單位外幣 = 多少台幣」，會自動換算成本。</p>
+        <div class="rows" id="cur-rows"></div>
+        <div class="btnrow">
+            <button class="btn ghost" type="button" onclick="addCurrency()">➕ 新增幣別</button>
+            <button class="btn ghost" type="button" onclick="fetchRates()">🔄 抓最新匯率</button>
+        </div>
+        <div class="hintline" id="rate-msg"></div>
+
+        <h2 style="margin-top:24px;">☁️ 雲端同步 <span class="hint">用 GitHub Gist 跨裝置共用</span></h2>
+        <p class="tip">不填也可以：資料一律存在這台裝置的瀏覽器裡。要多人共用同一份帳，才需要填 Gist。</p>
+        <div class="grid" style="margin-top:6px;">
+            <div class="field"><label for="gh-token">GitHub Token</label>
+                <input type="password" id="gh-token" placeholder="ghp_..." autocomplete="off"></div>
+            <div class="field"><label for="gh-gist">Gist ID</label>
+                <input type="text" id="gh-gist" placeholder="Gist 網址最後那段" autocomplete="off"></div>
+        </div>
+        <div class="btnrow">
+            <button class="btn" type="button" onclick="loadFromGist(true)">⬇️ 從雲端載入</button>
+            <button class="btn ghost" type="button" onclick="saveToGist(true)">⬆️ 上傳到雲端</button>
+            <button class="btn ghost" type="button" onclick="copyShareLink()">🔗 複製專屬連結</button>
+        </div>
+        <div class="syncbar"><span class="dot" id="sync-dot"></span><span id="save-msg">尚未設定雲端</span></div>
+
+        <div class="btnrow" style="margin-top:18px;">
+            <button class="btn danger" type="button" onclick="clearAll()">🗑️ 清空本機資料</button>
+        </div>
+    </section>
 </div>
 
 <script>
-    let isDataLoading = false;
+/* =========================================================
+   基礎資料
+   ========================================================= */
+const CURRENCIES = {
+    TWD:{cn:'新台幣', sym:'NT$'},  JPY:{cn:'日圓', sym:'¥'},    KRW:{cn:'韓元', sym:'₩'},
+    THB:{cn:'泰銖', sym:'฿'},      VND:{cn:'越南盾', sym:'₫'},  SGD:{cn:'新加坡幣', sym:'S$'},
+    MYR:{cn:'馬幣', sym:'RM'},     HKD:{cn:'港幣', sym:'HK$'},  MOP:{cn:'澳門幣', sym:'MOP$'},
+    CNY:{cn:'人民幣', sym:'¥'},    PHP:{cn:'披索', sym:'₱'},    IDR:{cn:'印尼盾', sym:'Rp'},
+    USD:{cn:'美元', sym:'US$'},    CAD:{cn:'加幣', sym:'C$'},   GBP:{cn:'英鎊', sym:'£'},
+    EUR:{cn:'歐元', sym:'€'},      CHF:{cn:'瑞郎', sym:'CHF'},  CZK:{cn:'捷克克朗', sym:'Kč'},
+    TRY:{cn:'土耳其里拉', sym:'₺'}, AED:{cn:'迪拉姆', sym:'AED'}, AUD:{cn:'澳幣', sym:'A$'},
+    NZD:{cn:'紐幣', sym:'NZ$'},    EGP:{cn:'埃及鎊', sym:'E£'}, MVR:{cn:'盧菲亞', sym:'MVR'},
+    KHR:{cn:'瑞爾', sym:'៛'},      MMK:{cn:'緬幣', sym:'K'},    LAK:{cn:'基普', sym:'₭'},
+    INR:{cn:'盧比', sym:'₹'}
+};
 
-    window.onload = async function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlToken = urlParams.get('token');
-        const urlGistId = urlParams.get('id');
+const DESTS = [
+    {code:'JP', cn:'日本', cur:'JPY', tz:'Asia/Tokyo',      v:'100V', hz:'50／60Hz', plug:'A、B（台灣扁插可用）', emg:'警察 110／救護・消防 119'},
+    {code:'KR', cn:'韓國', cur:'KRW', tz:'Asia/Seoul',      v:'220V', hz:'60Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 112／救護・消防 119'},
+    {code:'TH', cn:'泰國', cur:'THB', tz:'Asia/Bangkok',    v:'220V', hz:'50Hz',    plug:'A、B、C（多數可直插）', emg:'警察 191／救護 1669'},
+    {code:'VN', cn:'越南', cur:'VND', tz:'Asia/Ho_Chi_Minh',v:'220V', hz:'50Hz',    plug:'A、C、D（多為萬用孔）', emg:'警察 113／救護 115'},
+    {code:'SG', cn:'新加坡', cur:'SGD', tz:'Asia/Singapore',v:'230V', hz:'50Hz',    plug:'G（三孔方腳，需轉接）', emg:'警察 999／救護 995'},
+    {code:'MY', cn:'馬來西亞', cur:'MYR', tz:'Asia/Kuala_Lumpur', v:'240V', hz:'50Hz', plug:'G（三孔方腳，需轉接）', emg:'警察・救護 999'},
+    {code:'HK', cn:'香港', cur:'HKD', tz:'Asia/Hong_Kong',  v:'220V', hz:'50Hz',    plug:'G、D（需轉接）', emg:'警察・救護 999'},
+    {code:'MO', cn:'澳門', cur:'MOP', tz:'Asia/Macau',      v:'220V', hz:'50Hz',    plug:'G、D（需轉接）', emg:'警察・救護 999'},
+    {code:'CN', cn:'中國', cur:'CNY', tz:'Asia/Shanghai',   v:'220V', hz:'50Hz',    plug:'A、C、I（扁插多可用）', emg:'警察 110／救護 120'},
+    {code:'PH', cn:'菲律賓', cur:'PHP', tz:'Asia/Manila',   v:'220V', hz:'60Hz',    plug:'A、B、C', emg:'警察・救護 911'},
+    {code:'ID', cn:'印尼（峇里島）', cur:'IDR', tz:'Asia/Makassar', v:'230V', hz:'50Hz', plug:'C、F（圓孔，需轉接）', emg:'警察 110／救護 118'},
+    {code:'US', cn:'美國', cur:'USD', tz:'America/New_York',v:'120V', hz:'60Hz',    plug:'A、B（台灣插頭可用）', emg:'警察・救護 911'},
+    {code:'CA', cn:'加拿大', cur:'CAD', tz:'America/Toronto',v:'120V', hz:'60Hz',   plug:'A、B（台灣插頭可用）', emg:'警察・救護 911'},
+    {code:'GB', cn:'英國', cur:'GBP', tz:'Europe/London',   v:'230V', hz:'50Hz',    plug:'G（三孔方腳，需轉接）', emg:'警察・救護 999'},
+    {code:'FR', cn:'法國', cur:'EUR', tz:'Europe/Paris',    v:'230V', hz:'50Hz',    plug:'C、E（圓孔，需轉接）', emg:'警察 17／救護 15'},
+    {code:'DE', cn:'德國', cur:'EUR', tz:'Europe/Berlin',   v:'230V', hz:'50Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 110／救護 112'},
+    {code:'IT', cn:'義大利', cur:'EUR', tz:'Europe/Rome',   v:'230V', hz:'50Hz',    plug:'C、F、L（需轉接）', emg:'警察 112／救護 118'},
+    {code:'ES', cn:'西班牙', cur:'EUR', tz:'Europe/Madrid', v:'230V', hz:'50Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 112'},
+    {code:'NL', cn:'荷蘭', cur:'EUR', tz:'Europe/Amsterdam',v:'230V', hz:'50Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 112'},
+    {code:'CH', cn:'瑞士', cur:'CHF', tz:'Europe/Zurich',   v:'230V', hz:'50Hz',    plug:'C、J（需轉接）', emg:'警察 117／救護 144'},
+    {code:'AT', cn:'奧地利', cur:'EUR', tz:'Europe/Vienna', v:'230V', hz:'50Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 112'},
+    {code:'CZ', cn:'捷克', cur:'CZK', tz:'Europe/Prague',   v:'230V', hz:'50Hz',    plug:'C、E（圓孔，需轉接）', emg:'警察 112'},
+    {code:'TR', cn:'土耳其', cur:'TRY', tz:'Europe/Istanbul',v:'230V', hz:'50Hz',   plug:'C、F（圓孔，需轉接）', emg:'警察 112'},
+    {code:'AE', cn:'杜拜／阿聯酋', cur:'AED', tz:'Asia/Dubai', v:'220V', hz:'50Hz', plug:'G（三孔方腳，需轉接）', emg:'警察 999／救護 998'},
+    {code:'AU', cn:'澳洲', cur:'AUD', tz:'Australia/Sydney',v:'230V', hz:'50Hz',    plug:'I（八字斜孔，需轉接）', emg:'警察・救護 000'},
+    {code:'NZ', cn:'紐西蘭', cur:'NZD', tz:'Pacific/Auckland',v:'230V', hz:'50Hz', plug:'I（八字斜孔，需轉接）', emg:'警察・救護 111'},
+    {code:'EG', cn:'埃及', cur:'EGP', tz:'Africa/Cairo',    v:'220V', hz:'50Hz',    plug:'C、F（圓孔，需轉接）', emg:'警察 122／救護 123'},
+    {code:'MV', cn:'馬爾地夫', cur:'MVR', tz:'Indian/Maldives', v:'230V', hz:'50Hz', plug:'D、G（需轉接）', emg:'警察 119／救護 102'},
+    {code:'GU', cn:'關島', cur:'USD', tz:'Pacific/Guam',    v:'110V', hz:'60Hz',    plug:'A、B（台灣插頭可用）', emg:'警察・救護 911'},
+    {code:'HI', cn:'夏威夷', cur:'USD', tz:'Pacific/Honolulu', v:'120V', hz:'60Hz', plug:'A、B（台灣插頭可用）', emg:'警察・救護 911'},
+    {code:'KH', cn:'柬埔寨', cur:'KHR', tz:'Asia/Phnom_Penh',v:'230V', hz:'50Hz',   plug:'A、C、G', emg:'警察 117／救護 119'},
+    {code:'MM', cn:'緬甸', cur:'MMK', tz:'Asia/Yangon',     v:'230V', hz:'50Hz',    plug:'C、D、F、G', emg:'警察 199／救護 192'},
+    {code:'LA', cn:'寮國', cur:'LAK', tz:'Asia/Vientiane',  v:'230V', hz:'50Hz',    plug:'A、B、C、E、F', emg:'警察 191／救護 195'},
+    {code:'IN', cn:'印度', cur:'INR', tz:'Asia/Kolkata',    v:'230V', hz:'50Hz',    plug:'C、D、M（需轉接）', emg:'警察 100／救護 102'},
+    {code:'OTHER', cn:'其他／自訂', cur:'TWD', tz:'Asia/Taipei', v:'—', hz:'—', plug:'請自行確認', emg:'請自行查詢'}
+];
+const DEST_MAP = {};
+DESTS.forEach(d => DEST_MAP[d.code] = d);
 
-        const token = urlToken || localStorage.getItem('travel_gh_token') || '';
-        const gistId = urlGistId || localStorage.getItem('travel_gist_id') || '';
+const CATS = ['交通','住宿','餐飲','購物','門票','娛樂','通訊','其他'];
+const CAT_ICON = {'交通':'🚕','住宿':'🏨','餐飲':'🍜','購物':'🛍️','門票':'🎟️','娛樂':'🎡','通訊':'📶','其他':'📦'};
 
-        document.getElementById('gh-token').value = token;
-        document.getElementById('gh-gist-id').value = gistId;
+const PACK_TEMPLATES = {
+    base:[
+        ['證件','護照'],['證件','身分證／駕照'],['證件','機票或登機證'],['證件','訂房確認'],
+        ['證件','旅遊不便險保單'],['證件','證件影本（與正本分開放）'],['證件','大頭照 2 張'],
+        ['金錢','當地現金'],['金錢','信用卡 2 張'],['金錢','提款卡（開海外提款）'],['金錢','交通卡'],
+        ['電子','手機'],['電子','充電器'],['電子','行動電源（須隨身）'],['電子','充電線'],
+        ['電子','萬國轉接頭'],['電子','耳機'],['電子','eSIM／網卡'],
+        ['衣物','內衣褲'],['衣物','襪子'],['衣物','上衣'],['衣物','外套'],['衣物','睡衣'],['衣物','好走的鞋'],
+        ['盥洗','牙刷／牙膏'],['盥洗','洗面乳'],['盥洗','防曬乳'],['盥洗','個人保養品'],['盥洗','小毛巾'],
+        ['藥品','個人處方藥'],['藥品','腸胃藥'],['藥品','感冒藥'],['藥品','止痛藥'],['藥品','OK 繃'],
+        ['其他','雨傘'],['其他','水壺'],['其他','購物袋'],['其他','行李秤'],['其他','面紙濕紙巾']
+    ],
+    tropical:[
+        ['衣物','泳衣'],['衣物','涼鞋／拖鞋'],['衣物','太陽眼鏡'],['衣物','遮陽帽'],['衣物','薄長袖（防曬）'],
+        ['其他','防蚊液'],['其他','防水袋'],['其他','海灘巾'],['其他','曬後修護']
+    ],
+    winter:[
+        ['衣物','發熱衣'],['衣物','毛衣'],['衣物','手套'],['衣物','圍巾'],['衣物','毛帽'],
+        ['衣物','保暖襪'],['其他','暖暖包'],['其他','保濕乳液'],['其他','護唇膏']
+    ],
+    business:[
+        ['電子','筆電'],['電子','簡報檔備份'],['電子','HDMI 轉接線'],['其他','名片'],
+        ['衣物','正式服裝'],['衣物','皮鞋']
+    ]
+};
 
-        if (token && gistId) {
-            localStorage.setItem('travel_gh_token', token);
-            localStorage.setItem('travel_gist_id', gistId);
-            await loadFromGist();
-        } else {
-            renderData({
-                rate: 0.92,
-                members: [{ name: '成員A', pool: 3000, poolCurrency: 'TWD' }, { name: '成員B', pool: 3000, poolCurrency: 'TWD' }],
-                expenses: [{ date: new Date().toISOString().split('T')[0], item: '曼谷晚餐', cost: 1200, currency: 'THB', payer: '公費' }]
-            });
-            updateStatus("⚙️ 請使用包含金鑰的專屬網址開啟，或手動填入上方欄位。");
-        }
+/* =========================================================
+   狀態
+   ========================================================= */
+const LS_KEY = 'travel_kit_v2';
+const LS_GH = 'travel_kit_gh';
+let state = null;
+let saveTimer = null;
+let isSyncing = false;
 
-        // 監聽變動自動存檔
-        document.getElementById('thb-rate').addEventListener('input', debounceAutoSave);
-        document.getElementById('member-container').addEventListener('input', debounceAutoSave);
-        document.getElementById('member-container').addEventListener('change', debounceAutoSave);
-        document.getElementById('expense-container').addEventListener('input', debounceAutoSave);
-        document.getElementById('expense-container').addEventListener('change', debounceAutoSave);
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+function defaultState(){
+    return {
+        v:2,
+        trip:{ name:'', dest:'TH', start:'', end:'' },
+        currencies:[{code:'THB', rate:0.98}],
+        rateUpdatedAt:'',
+        members:[{name:'', pool:0, poolCurrency:'TWD'},{name:'', pool:0, poolCurrency:'TWD'}],
+        potHolder:'',
+        expenses:[{date:'', cat:'餐飲', item:'', cost:0, currency:'THB', payer:'公費'}],
+        packing:[],
+        gh:{ token:'', gist:'' }
     };
+}
 
-    // 從 Gist 抓取最新資料
-    async function loadFromGist() {
-        const token = document.getElementById('gh-token').value.trim();
-        const gistId = document.getElementById('gh-gist-id').value.trim();
-        
-        if (!token || !gistId) return;
+/* 舊版資料升級：{rate, members, expenses} → v2 */
+function migrate(raw){
+    if(!raw || typeof raw !== 'object') return defaultState();
+    const s = defaultState();
+    if(Array.isArray(raw.members)) s.members = raw.members.map(m => ({name:m.name||'', pool:Number(m.pool)||0, poolCurrency:m.poolCurrency||'TWD'}));
+    if(Array.isArray(raw.expenses)) s.expenses = raw.expenses.map(e => ({
+        date:e.date||'', cat:e.cat||'其他', item:e.item||'', cost:Number(e.cost)||0,
+        currency:e.currency||'TWD', payer:e.payer||'公費'
+    }));
+    if(Array.isArray(raw.currencies) && raw.currencies.length){
+        s.currencies = raw.currencies.filter(c => c && c.code).map(c => ({code:c.code, rate:Number(c.rate)||1}));
+    } else if(raw.rate !== undefined && Number(raw.rate) > 0){
+        s.currencies = [{code:'THB', rate:Number(raw.rate)}];
+    }
+    if(raw.trip) s.trip = Object.assign(s.trip, raw.trip);
+    if(raw.potHolder) s.potHolder = raw.potHolder;
+    if(Array.isArray(raw.packing)) s.packing = raw.packing.filter(p => p && p.text).map(p => ({
+        id:p.id||uid(), text:p.text, cat:p.cat||'其他', done:!!p.done, custom:!!p.custom
+    }));
+    if(raw.rateUpdatedAt) s.rateUpdatedAt = raw.rateUpdatedAt;
+    if(!s.members.length) s.members = [{name:'', pool:0, poolCurrency:'TWD'}];
+    if(!s.expenses.length) s.expenses = [{date:'', cat:'餐飲', item:'', cost:0, currency:'TWD', payer:'公費'}];
+    return s;
+}
 
-        isDataLoading = true;
-        updateStatus("🔄 正在從 GitHub 雲端下載最新帳目...");
+function loadLocal(){
+    try{
+        const txt = localStorage.getItem(LS_KEY);
+        if(txt) return migrate(JSON.parse(txt));
+    }catch(e){}
+    return null;
+}
 
-        try {
-            const response = await fetch(`https://api.github.com/gists/${gistId}`, {
-                headers: { "Authorization": `token ${token}` },
-                cache: "no-store"
-            });
-            const gistData = await response.json();
-            
-            if (gistData.files && gistData.files["data.json"]) {
-                const content = JSON.parse(gistData.files["data.json"].content);
-                renderData(content);
-                updateStatus("☁️ 雲端同步成功 (已是最新狀態)");
-            } else {
-                updateStatus("ℹ️ Gist 中無資料，將於您輸入後建立 data.json");
-            }
-        } catch (e) {
-            updateStatus("❌ 讀取失敗，請檢查網址參數或金鑰權限。");
+function strippedState(){
+    const copy = JSON.parse(JSON.stringify(state));
+    copy.gh = {token:'', gist:(state.gh && state.gh.gist) || ''};
+    return copy;
+}
+
+function persist(){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(strippedState())); }catch(e){}
+}
+
+function scheduleSave(){
+    persist();
+    if(!state.gh.token || !state.gh.gist) { setSync('local'); return; }
+    setSync('pending');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveToGist(false), 1600);
+}
+
+/* =========================================================
+   小工具
+   ========================================================= */
+function fmt(n){
+    const v = Math.round((Number(n)||0) * 100) / 100;
+    return v.toLocaleString('zh-TW', {maximumFractionDigits:2});
+}
+function fmt0(n){ return (Math.round(Number(n)||0)).toLocaleString('zh-TW'); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function curLabel(code){
+    const c = CURRENCIES[code];
+    return c ? `${code} ${c.cn}` : code;
+}
+function rateOf(code){
+    if(code === 'TWD') return 1;
+    const c = state.currencies.find(x => x.code === code);
+    const r = c ? Number(c.rate) : 0;
+    return r > 0 ? r : 0;   // 0 = 尚未設定匯率
+}
+function toTWD(amount, code){
+    const r = rateOf(code);
+    if(!r) return null;      // 無法換算
+    return (Number(amount)||0) * r;
+}
+function setSync(mode, msg){
+    const dot = document.getElementById('sync-dot');
+    const el = document.getElementById('save-msg');
+    if(!dot || !el) return;
+    if(mode === 'ok'){ dot.classList.add('on'); el.textContent = msg || '已同步到雲端'; }
+    else if(mode === 'pending'){ dot.classList.remove('on'); el.textContent = msg || '修改中…'; }
+    else if(mode === 'local'){ dot.classList.remove('on'); el.textContent = msg || '已存本機（未連雲端）'; }
+    else if(mode === 'err'){ dot.classList.remove('on'); el.textContent = msg || '同步失敗'; }
+}
+
+/* =========================================================
+   行程 / 幣別
+   ========================================================= */
+function renderDestSelect(){
+    const sel = document.getElementById('t-dest');
+    sel.innerHTML = '';
+    DESTS.forEach(d => {
+        const o = document.createElement('option');
+        o.value = d.code;
+        o.textContent = `${d.cn}（${d.cur}）`;
+        sel.appendChild(o);
+    });
+    sel.value = state.trip.dest || 'TH';
+}
+
+function renderTrips(){
+    document.getElementById('t-name').value = state.trip.name || '';
+    document.getElementById('t-start').value = state.trip.start || '';
+    document.getElementById('t-end').value = state.trip.end || '';
+    if(!document.getElementById('t-dest').options.length) renderDestSelect();
+    else document.getElementById('t-dest').value = state.trip.dest || 'TH';
+    updateTripLine();
+}
+
+function dayCount(){
+    const s = state.trip.start, e = state.trip.end;
+    if(!s || !e) return null;
+    const d1 = new Date(s + 'T00:00:00'), d2 = new Date(e + 'T00:00:00');
+    if(isNaN(d1) || isNaN(d2) || d2 < d1) return null;
+    const nights = Math.round((d2 - d1) / 86400000);
+    return {days:nights + 1, nights};
+}
+
+function updateTripLine(){
+    const d = DEST_MAP[state.trip.dest] || DEST_MAP.OTHER;
+    const dc = dayCount();
+    const title = state.trip.name ? state.trip.name : (d.cn + '之旅');
+    let line = title;
+    if(dc) line += ` · ${dc.days} 天 ${dc.nights} 夜`;
+    else if(state.trip.start) line += ` · ${state.trip.start} 出發`;
+    else line += ' · 日期未定';
+    document.getElementById('trip-line').textContent = line;
+
+    const chips = [];
+    chips.push(`<span class="chip">📍 <b>${esc(d.cn)}</b></span>`);
+    const codes = state.currencies.map(c => c.code);
+    if(codes.length) chips.push(`<span class="chip">💱 <b>TWD → ${codes.join(' / ')}</b></span>`);
+    else chips.push(`<span class="chip">💱 <b>只用台幣</b></span>`);
+    if(dc) chips.push(`<span class="chip">📅 <b>${dc.days} 天</b></span>`);
+    document.getElementById('trip-chips').innerHTML = chips.join('');
+
+    const dl = document.getElementById('day-line');
+    if(dc) dl.textContent = `共 ${dc.days} 天 ${dc.nights} 夜（含頭尾）。換算與分帳不受天數影響，想填幾天就幾天。`;
+    else if(state.trip.start || state.trip.end) dl.textContent = '兩個日期都填才會算出天數；留空也完全不影響分帳。';
+    else dl.textContent = '日期可以完全不填，這個工具不是只能算七天。';
+}
+
+function renderCurrencyRows(){
+    const box = document.getElementById('cur-rows');
+    box.innerHTML = '';
+    if(!state.currencies.length){
+        box.innerHTML = '<div class="empty">目前沒有外幣。整趟都花台幣的話，什麼都不用設。</div>';
+    }
+    state.currencies.forEach((c, i) => {
+        const row = document.createElement('div');
+        row.className = 'row cur-row';
+
+        const sel = document.createElement('select');
+        const opts = Object.keys(CURRENCIES).filter(k => k !== 'TWD');
+        if(!c.code || !opts.includes(c.code)) c.code = opts[0];
+        sel.innerHTML = opts.map(k => `<option value="${k}">${k} ${CURRENCIES[k].cn}</option>`).join('');
+        sel.value = c.code;
+        sel.onchange = e => { state.currencies[i].code = e.target.value; refreshAfterCurrencyChange(); };
+
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.step = '0.0001'; inp.inputMode = 'decimal';
+        inp.value = c.rate || '';
+        inp.placeholder = '1 外幣 = ? TWD';
+        inp.title = '1 單位外幣等於多少台幣';
+        inp.oninput = e => { state.currencies[i].rate = Number(e.target.value) || 0; scheduleSave(); refreshAfterCurrencyChange(true); };
+
+        const del = document.createElement('button');
+        del.className = 'del'; del.type = 'button'; del.textContent = '✕';
+        del.onclick = () => { state.currencies.splice(i,1); renderCurrencyRows(); refreshAfterCurrencyChange(); };
+
+        row.append(sel, inp, del);
+        box.appendChild(row);
+    });
+    const msg = document.getElementById('rate-msg');
+    msg.textContent = state.rateUpdatedAt
+        ? `上次更新匯率：${state.rateUpdatedAt}（僅供參考，實際以刷卡／換匯為準）`
+        : '匯率可手動填，也可以按「抓最新匯率」自動帶入。';
+}
+
+function addCurrency(){
+    const used = state.currencies.map(c => c.code);
+    const guess = (DEST_MAP[state.trip.dest] || {}).cur;
+    let code = guess && guess !== 'TWD' && !used.includes(guess) ? guess : '';
+    if(!code){
+        code = Object.keys(CURRENCIES).find(k => k !== 'TWD' && !used.includes(k)) || 'USD';
+    }
+    state.currencies.push({code, rate:0});
+    renderCurrencyRows();
+    refreshAfterCurrencyChange();
+}
+
+/* 幣別變動後，重畫所有跟幣別有關的下拉與換算 */
+function refreshAfterCurrencyChange(keepFocus){
+    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+    document.querySelectorAll('.cur-select').forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = codes.map(k => `<option value="${k}">${esc(curLabel(k))}</option>`).join('');
+        sel.value = codes.includes(cur) ? cur : 'TWD';
+        if(state.expenses && sel.dataset.exp){
+            state.expenses[Number(sel.dataset.exp)].currency = sel.value;
         }
-        isDataLoading = false;
-    }
+    });
+    document.querySelectorAll('.pool-cur-select').forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = codes.map(k => `<option value="${k}">${esc(k)}</option>`).join('');
+        sel.value = codes.includes(cur) ? cur : 'TWD';
+        if(sel.dataset.mem) state.members[Number(sel.dataset.mem)].poolCurrency = sel.value;
+    });
+    renderConvertSelects();
+    doConvert();
+    updateTripLine();
+    renderDestInfo();
+}
 
-    let saveTimeout;
-    function debounceAutoSave() {
-        if(isDataLoading) return;
-        updateStatus("✍️ 偵測到修改，暫存中...");
-        clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(saveToGist, 1500);
-    }
+/* =========================================================
+   成員 / 支出
+   ========================================================= */
+function renderMembers(){
+    const box = document.getElementById('member-rows');
+    box.innerHTML = '';
+    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+    state.members.forEach((m, i) => {
+        const row = document.createElement('div');
+        row.className = 'row member-row';
 
-    // 上傳到 GitHub Gist
-    async function saveToGist() {
-        const token = document.getElementById('gh-token').value.trim();
-        const gistId = document.getElementById('gh-gist-id').value.trim();
-        
-        if (!token || !gistId || isDataLoading) return;
+        const name = document.createElement('input');
+        name.type = 'text'; name.placeholder = '姓名'; name.value = m.name || '';
+        name.oninput = e => { state.members[i].name = e.target.value; refreshPayerOptions(); scheduleSave(); };
 
-        updateStatus("📤 正在自動同步到 GitHub 雲端...");
+        const pool = document.createElement('input');
+        pool.type = 'number'; pool.inputMode = 'decimal'; pool.placeholder = '預繳公費';
+        pool.value = m.pool || '';
+        pool.oninput = e => { state.members[i].pool = Number(e.target.value) || 0; scheduleSave(); };
 
-        const rate = parseFloat(document.getElementById('thb-rate').value) || 0.92;
+        const cur = document.createElement('select');
+        cur.className = 'pool-cur-select';
+        cur.innerHTML = codes.map(k => `<option value="${k}">${esc(k)}</option>`).join('');
+        cur.value = codes.includes(m.poolCurrency) ? m.poolCurrency : 'TWD';
+        cur.dataset.mem = i;
+        cur.onchange = e => { state.members[i].poolCurrency = e.target.value; scheduleSave(); };
 
-        const membersData = [];
-        document.querySelectorAll('#member-container .member-row').forEach(row => {
-            const name = row.querySelector('.m-name').value.trim();
-            const pool = row.querySelector('.m-pool').value;
-            const poolCurrency = row.querySelector('.m-pool-currency').value;
-            if(name) membersData.push({ name, pool: parseFloat(pool) || 0, poolCurrency });
-        });
-
-        const expensesData = [];
-        document.querySelectorAll('#expense-container .expense-row').forEach(row => {
-            const date = row.querySelector('.e-date').value;
-            const item = row.querySelector('.e-item').value;
-            const cost = row.querySelector('.e-cost').value;
-            const currency = row.querySelector('.e-currency').value;
-            const payer = row.querySelector('.e-payer').value;
-            expensesData.push({ date, item, cost: parseFloat(cost) || 0, currency, payer });
-        });
-
-        const bodyData = {
-            files: {
-                "data.json": {
-                    content: JSON.stringify({ rate, members: membersData, expenses: expensesData }, null, 2)
-                }
-            }
+        const del = document.createElement('button');
+        del.className = 'del'; del.type = 'button'; del.textContent = '✕';
+        del.onclick = () => {
+            if(state.members.length <= 1){ state.members[0] = {name:'', pool:0, poolCurrency:'TWD'}; }
+            else state.members.splice(i,1);
+            renderMembers(); refreshPayerOptions(); scheduleSave();
         };
 
-        try {
-            const res = await fetch(`https://api.github.com/gists/${gistId}`, {
-                method: "PATCH",
-                headers: {
-                    "Authorization": `token ${token}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(bodyData)
-            });
-            if(res.ok) {
-                updateStatus("☁️ 雲端已同步 (最新)");
-            } else {
-                updateStatus("❌ 自動同步失敗 (權限錯誤)");
-            }
-        } catch (e) {
-            updateStatus("❌ 自動同步失敗 (網路錯誤)");
+        row.append(name, pool, cur, del);
+        box.appendChild(row);
+    });
+}
+
+function addMember(){
+    state.members.push({name:'', pool:0, poolCurrency:'TWD'});
+    renderMembers(); refreshPayerOptions(); scheduleSave();
+}
+
+function renderExpenses(){
+    const box = document.getElementById('expense-rows');
+    box.innerHTML = '';
+    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+
+    state.expenses.forEach((ex, i) => {
+        const row = document.createElement('div');
+        row.className = 'row expense-row';
+
+        const date = document.createElement('input');
+        date.type = 'date'; date.value = ex.date || '';
+        date.onchange = e => { state.expenses[i].date = e.target.value; scheduleSave(); };
+
+        const cat = document.createElement('select');
+        cat.innerHTML = CATS.map(c => `<option value="${c}">${CAT_ICON[c]||''} ${c}</option>`).join('');
+        cat.value = CATS.includes(ex.cat) ? ex.cat : '其他';
+        cat.onchange = e => { state.expenses[i].cat = e.target.value; scheduleSave(); };
+
+        const item = document.createElement('input');
+        item.type = 'text'; item.placeholder = '項目（晚餐、計程車…）'; item.value = ex.item || '';
+        item.oninput = e => { state.expenses[i].item = e.target.value; scheduleSave(); };
+
+        const cost = document.createElement('input');
+        cost.type = 'number'; cost.inputMode = 'decimal'; cost.placeholder = '金額';
+        cost.value = ex.cost || '';
+        cost.oninput = e => { state.expenses[i].cost = Number(e.target.value) || 0; scheduleSave(); };
+
+        const cur = document.createElement('select');
+        cur.className = 'cur-select';
+        cur.innerHTML = codes.map(k => `<option value="${k}">${esc(curLabel(k))}</option>`).join('');
+        cur.value = codes.includes(ex.currency) ? ex.currency : 'TWD';
+        cur.dataset.exp = i;
+        cur.onchange = e => { state.expenses[i].currency = e.target.value; scheduleSave(); };
+
+        const payer = document.createElement('select');
+        payer.className = 'payer-select';
+        payer.dataset.exp = i;
+        payer.innerHTML = payerOptionsHTML(ex.payer);
+        payer.value = ex.payer || '公費';
+
+        const del = document.createElement('button');
+        del.className = 'del'; del.type = 'button'; del.textContent = '✕';
+        del.onclick = () => {
+            if(state.expenses.length <= 1){ state.expenses[0] = {date:'', cat:'其他', item:'', cost:0, currency:'TWD', payer:'公費'}; }
+            else state.expenses.splice(i,1);
+            renderExpenses(); scheduleSave();
+        };
+
+        row.append(date, cat, item, cost, cur, payer, del);
+        box.appendChild(row);
+    });
+}
+
+function payerOptionsHTML(sel){
+    const names = state.members.map(m => m.name.trim()).filter(Boolean);
+    let html = '<option value="公費">👛 公費</option>';
+    names.forEach(n => { html += `<option value="${esc(n)}">👤 ${esc(n)}</option>`; });
+    if(sel && sel !== '公費' && !names.includes(sel)) html += `<option value="${esc(sel)}">${esc(sel)}</option>`;
+    return html;
+}
+
+function refreshPayerOptions(){
+    document.querySelectorAll('.payer-select').forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = payerOptionsHTML(cur);
+        if([...sel.options].some(o => o.value === cur)) sel.value = cur;
+        else sel.value = '公費';
+        if(sel.dataset.exp) state.expenses[Number(sel.dataset.exp)].payer = sel.value;
+    });
+    // 刪除成員後，原本由他代墊的項目回到公費
+    state.expenses.forEach(ex => {
+        if(ex.payer !== '公費' && !state.members.some(m => m.name.trim() === ex.payer)) ex.payer = '公費';
+    });
+    renderPotHolder();
+}
+
+function renderPotHolder(){
+    const sel = document.getElementById('pot-holder');
+    if(!sel) return;
+    const names = state.members.map(m => m.name.trim()).filter(Boolean);
+    const cur = state.potHolder || '';
+    sel.innerHTML = '<option value="">未指定</option>' +
+        names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    sel.value = names.includes(cur) ? cur : '';
+    state.potHolder = sel.value;
+}
+
+function addExpense(){
+    const last = state.expenses[state.expenses.length - 1] || {};
+    state.expenses.push({
+        date: state.trip.start || '',
+        cat: '餐飲', item:'', cost:0,
+        currency: last.currency || (state.currencies[0] ? state.currencies[0].code : 'TWD'),
+        payer: '公費'
+    });
+    renderExpenses(); scheduleSave();
+}
+
+/* =========================================================
+   結算
+   ========================================================= */
+let lastCalc = null;
+
+function calculate(){
+    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+
+    const members = state.members
+        .filter(m => m.name.trim())
+        .map(m => ({name:m.name.trim(), poolPaidRaw:m.pool, poolCur:m.poolCurrency, poolPaid:0, ownSpent:0}));
+
+    if(!members.length){ alert('先輸入至少一位成員姓名'); return; }
+
+    // 檢查是否有未設匯率的外幣
+    const missing = new Set();
+
+    members.forEach(m => {
+        const t = toTWD(m.poolPaidRaw, m.poolCur);
+        if(t === null){ missing.add(m.poolCur); m.poolPaid = 0; }
+        else m.poolPaid = t;
+    });
+
+    let poolSpent = 0, personalSpent = 0;
+    state.expenses.forEach(ex => {
+        const cost = Number(ex.cost) || 0;
+        if(!cost) return;
+        const t = toTWD(cost, ex.currency);
+        if(t === null){ missing.add(ex.currency); return; }
+        if(ex.payer === '公費'){ poolSpent += t; }
+        else {
+            const m = members.find(x => x.name === ex.payer);
+            if(m){ m.ownSpent += t; personalSpent += t; }
+            else { poolSpent += t; }
         }
-    }
+    });
 
-    function renderData(data) {
-        document.getElementById('member-container').innerHTML = '';
-        document.getElementById('expense-container').innerHTML = '';
-        
-        // 【超級加強防呆】確保 data 物件存在，否則給予預設空物件
-        const safeData = data || {};
+    const totalPool = members.reduce((a,m) => a + m.poolPaid, 0);
+    const totalTrip = poolSpent + personalSpent;
+    const poolRemain = totalPool - poolSpent;
+    const share = totalTrip / members.length;
 
-        if(safeData.rate !== undefined) {
-            document.getElementById('thb-rate').value = safeData.rate;
-        } else {
-            document.getElementById('thb-rate').value = 0.92;
-        }
+    members.forEach(m => {
+        m.totalPaid = m.poolPaid + m.ownSpent;
+        m.balance = Math.round((m.totalPaid - share) * 100) / 100;
+    });
 
-        if(safeData.members && Array.isArray(safeData.members) && safeData.members.length > 0) {
-            safeData.members.forEach(m => {
-                if (m) {
-                    addMemberRow(m.name || '', m.pool || 0, m.poolCurrency || 'TWD');
-                }
-            });
-        } else { addMemberRow('', 0, 'TWD'); }
-        
-        if(safeData.expenses && Array.isArray(safeData.expenses) && safeData.expenses.length > 0) {
-            safeData.expenses.forEach(e => {
-                if (e) {
-                    addExpenseRow(e.date || '', e.item || '', e.cost || 0, e.currency || 'THB', e.payer || '公費');
-                }
-            });
-        } else { addExpenseRow('', '', 0, 'THB', '公費'); }
-        updatePayerOptions();
-    }
+    // 摘要
+    document.getElementById('sum-box').innerHTML = `
+        <div>預收公費<span>${fmt0(totalPool)} 元</span></div>
+        <div>公費已支出<span>${fmt0(poolSpent)} 元</span></div>
+        <div>公費剩餘<span>${fmt0(totalPool - poolSpent)} 元</span></div>
+        <div>旅程總花費<span>${fmt0(totalTrip)} 元</span></div>
+        <div>每人應分攤<span>${fmt0(share)} 元</span></div>
+    `;
 
-    function updateStatus(text) { document.getElementById('save-msg').textContent = text; }
+    // 每人結算
+    const body = document.getElementById('res-body');
+    body.innerHTML = members.map(m => {
+        const b = m.balance;
+        const txt = b < -0.5 ? `<span class="neg">應補 ${fmt0(Math.abs(b))}</span>`
+                  : b > 0.5 ? `<span class="pos">可退 ${fmt0(b)}</span>`
+                  : '<span style="color:#64748b;">剛好平</span>';
+        return `<tr><td><b>${esc(m.name)}</b></td><td class="num">${fmt0(m.poolPaid)}</td>
+                <td class="num">${fmt0(m.ownSpent)}</td><td class="num">${fmt0(share)}</td><td>${txt}</td></tr>`;
+    }).join('');
 
-    function getMemberList() {
-        const members = [];
-        document.querySelectorAll('#member-container .member-row').forEach(row => {
-            const name = row.querySelector('.m-name').value.trim();
-            if(name) members.push(name);
-        });
-        return members;
-    }
-
-    function updatePayerOptions() {
-        const members = getMemberList();
-        document.querySelectorAll('.payer-select').forEach(select => {
-            const currentValue = select.value;
-            select.innerHTML = '<option value="公費">👛 公費支付</option>';
-            members.forEach(member => {
-                const opt = document.createElement('option');
-                opt.value = member;
-                opt.textContent = `👤 ${member} 代墊`;
-                select.appendChild(opt);
-            });
-            if (members.includes(currentValue) || currentValue === '公費') {
-                select.value = currentValue;
-            }
-        });
-    }
-
-    function addMemberRow(name = '', pool = 0, poolCurrency = 'TWD') {
-        const container = document.getElementById('member-container');
-        const div = document.createElement('div');
-        div.className = 'member-row';
-        div.innerHTML = `
-            <input type="text" placeholder="成員姓名" value="${name}" class="m-name">
-            <input type="number" placeholder="已繳公費" value="${pool}" min="0" class="m-pool">
-            <select class="m-pool-currency">
-                <option value="TWD" ${poolCurrency === 'TWD' ? 'selected' : ''}>🇹🇼 TWD</option>
-                <option value="THB" ${poolCurrency === 'THB' ? 'selected' : ''}>🇹🇭 THB</option>
-            </select>
-            <button type="button" class="btn-danger" onclick="this.parentElement.remove(); updatePayerOptions(); debounceAutoSave();">刪除</button>
-        `;
-        container.appendChild(div);
-        div.querySelector('.m-name').addEventListener('input', () => {
-            updatePayerOptions();
-            debounceAutoSave();
-        });
-        updatePayerOptions();
-    }
-
-    function addExpenseRow(date = '', item = '', cost = 0, currency = 'THB', payer = '公費') {
-        const container = document.getElementById('expense-container');
-        const div = document.createElement('div');
-        div.className = 'expense-row';
-        div.innerHTML = `
-            <input type="date" value="${date}" class="e-date">
-            <input type="text" placeholder="項目 (如: 泰式按摩、車資)" value="${item}" class="e-item">
-            <input type="number" placeholder="金額" value="${cost}" min="0" class="e-cost">
-            <select class="e-currency">
-                <option value="THB" ${currency === 'THB' ? 'selected' : ''}>🇹🇭 THB</option>
-                <option value="TWD" ${currency === 'TWD' ? 'selected' : ''}>🇹🇼 TWD</option>
-            </select>
-            <select class="payer-select e-payer">
-                <option value="公費">👛 公費支付</option>
-            </select>
-            <button type="button" class="btn-danger" onclick="this.parentElement.remove(); debounceAutoSave();">刪除</button>
-        `;
-        container.appendChild(div);
-        updatePayerOptions();
-        div.querySelector('.e-payer').value = payer;
-    }
-
-    function calculateExpenses() {
-        const memberRows = document.querySelectorAll('#member-container .member-row');
-        const expenseRows = document.querySelectorAll('#expense-container .expense-row');
-        const rate = parseFloat(document.getElementById('thb-rate').value) || 0.92;
-
-        let members = []; let totalInitialPool = 0;
-        
-        memberRows.forEach(row => {
-            const name = row.querySelector('.m-name').value.trim();
-            let poolPaid = parseFloat(row.querySelector('.m-pool').value) || 0;
-            const poolCurrency = row.querySelector('.m-pool-currency').value;
-
-            if (poolCurrency === 'THB') {
-                poolPaid = poolPaid * rate;
-            }
-
-            if (name) {
-                members.push({ name: name, poolPaid: poolPaid, ownSpent: 0, finalBalance: 0 });
-                totalInitialPool += poolPaid;
-            }
-        });
-
-        if (members.length === 0) { alert('請至少輸入一位成員！'); return; }
-        let poolSpent = 0; let totalPersonalSpent = 0;
-
-        expenseRows.forEach(row => {
-            let cost = parseFloat(row.querySelector('.e-cost').value) || 0;
-            const currency = row.querySelector('.e-currency').value;
-            const payer = row.querySelector('.e-payer').value;
-
-            if (currency === 'THB') {
-                cost = cost * rate;
-            }
-
-            if (payer === '公費') { 
-                poolSpent += cost; 
-            } else {
-                const member = members.find(m => m.name === payer);
-                if (member) { 
-                    member.ownSpent += cost; 
-                    totalPersonalSpent += cost; 
-                }
-            }
-        });
-
-        const totalTripCost = poolSpent + totalPersonalSpent;
-        const perPersonShare = totalTripCost / members.length;
-        const poolRemain = totalInitialPool - poolSpent;
-
-        const tbody = document.getElementById('result-table-body');
-        tbody.innerHTML = '';
-
+    // 最少轉帳（有保管人時，所有人都跟他結）
+    const holder = state.potHolder && members.some(m => m.name === state.potHolder) ? state.potHolder : '';
+    let transfers;
+    if(holder){
+        transfers = [];
         members.forEach(m => {
-            const totalPaid = m.poolPaid + m.ownSpent;
-            const balance = totalPaid - perPersonShare;
-            let balanceText = (balance < 0) ? `<span class="negative">🔻 應補繳 ${Math.abs(Math.round(balance))} 元</span>` : (balance > 0) ? `<span class="positive">🎉 可退回 ${Math.round(balance)} 元</span>` : `<span>🤝 0 元 (平手)</span>`;
-            const tr = document.createElement('tr');
-            tr.innerHTML = `<td><b>${m.name}</b></td><td>${Math.round(m.poolPaid)} 元</td><td>${Math.round(m.ownSpent)} 元</td><td>${Math.round(perPersonShare)} 元</td><td>${balanceText}</td>`;
-            tbody.appendChild(tr);
+            if(m.name === holder) return;
+            if(m.balance < -0.5) transfers.push({from:m.name, to:holder, amt:Math.round(-m.balance)});
+            else if(m.balance > 0.5) transfers.push({from:holder, to:m.name, amt:Math.round(m.balance)});
         });
-
-        document.getElementById('total-pool').textContent = Math.round(totalInitialPool);
-        document.getElementById('pool-spent').textContent = Math.round(poolSpent);
-        document.getElementById('pool-remain').textContent = Math.round(poolRemain);
-        document.getElementById('total-trip-cost').textContent = Math.round(totalTripCost);
-        document.getElementById('per-person-share').textContent = Math.round(perPersonShare);
-        document.getElementById('result-section').style.display = 'block';
-        document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+    } else {
+        transfers = settle(members);
     }
-</script>
 
+    let settleHtml = '';
+    if(poolRemain > 0.5){
+        settleHtml += `<div class="hintline" style="margin-bottom:8px;">👛 公費還剩 <b>${fmt0(poolRemain)} 元</b>${holder ? `，由 <b>${esc(holder)}</b> 退給大家` : '，由保管公款的人依上表「可退」金額退回（可在上方指定保管人）'}。</div>`;
+    }
+    settleHtml += transfers.length
+        ? transfers.map(t => `<div style="font-size:14.5px; padding:7px 0; border-bottom:1px dashed #edf2f1;">
+               👤 <b>${esc(t.from)}</b> → <b>${esc(t.to)}</b>
+               <span style="float:right; font-variant-numeric:tabular-nums;">${fmt0(t.amt)} 元</span></div>`).join('')
+        : '<div class="empty">沒有人需要互相轉帳 🎉</div>';
+    document.getElementById('settle-box').innerHTML = settleHtml;
+
+    // 分類
+    const byCat = {};
+    let catTotal = 0;
+    state.expenses.forEach(ex => {
+        const t = toTWD(Number(ex.cost)||0, ex.currency);
+        if(t === null || !t) return;
+        const k = CATS.includes(ex.cat) ? ex.cat : '其他';
+        byCat[k] = (byCat[k] || 0) + t;
+        catTotal += t;
+    });
+    const catHtml = Object.keys(byCat).sort((a,b) => byCat[b] - byCat[a]).map(k => {
+        const pct = catTotal ? (byCat[k] / catTotal * 100) : 0;
+        return `<div style="margin-top:10px;">
+            <div class="stat-line"><span>${CAT_ICON[k]||'📦'} ${k}</span>
+            <span style="font-variant-numeric:tabular-nums;">${fmt0(byCat[k])} 元 · ${pct.toFixed(0)}%</span></div>
+            <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+    }).join('') || '<div class="empty">還沒有支出</div>';
+    document.getElementById('cat-box').innerHTML = catHtml;
+
+    const oldWarn = document.getElementById('missing-warn');
+    if(oldWarn) oldWarn.remove();
+    if(missing.size){
+        const box = document.createElement('div');
+        box.className = 'warn';
+        box.id = 'missing-warn';
+        box.textContent = `⚠️ 這些幣別還沒設匯率，相關金額被略過：${[...missing].join('、')}。請到「⚙️ 設定」補上。`;
+        document.getElementById('result').prepend(box);
+    }
+
+    lastCalc = { members, totalPool, poolSpent, totalTrip, share, transfers };
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('result').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* 貪婪法：債務人 ↔ 債權人 配對，筆數接近最少 */
+function settle(members){
+    const debtors = members.filter(m => m.balance < -0.5)
+        .map(m => ({name:m.name, amt:-m.balance})).sort((a,b) => b.amt - a.amt);
+    const creditors = members.filter(m => m.balance > 0.5)
+        .map(m => ({name:m.name, amt:m.balance})).sort((a,b) => b.amt - a.amt);
+    const out = [];
+    let i = 0, j = 0;
+    while(i < debtors.length && j < creditors.length){
+        const pay = Math.min(debtors[i].amt, creditors[j].amt);
+        if(pay > 0.5) out.push({from:debtors[i].name, to:creditors[j].name, amt:Math.round(pay)});
+        debtors[i].amt -= pay; creditors[j].amt -= pay;
+        if(debtors[i].amt <= 0.5) i++;
+        if(creditors[j].amt <= 0.5) j++;
+    }
+    return out;
+}
+
+function copySummary(){
+    if(!lastCalc){ alert('先按「開始計算分帳」'); return; }
+    const lines = [`【${state.trip.name || (DEST_MAP[state.trip.dest]||{}).cn + '之旅'}】分帳結果`];
+    lines.push(`旅程總花費 ${fmt0(lastCalc.totalTrip)} 元｜每人 ${fmt0(lastCalc.share)} 元`);
+    lines.push('');
+    lastCalc.members.forEach(m => {
+        const b = m.balance;
+        lines.push(`${m.name}：${b < -0.5 ? '補 ' + fmt0(Math.abs(b)) : b > 0.5 ? '退 ' + fmt0(b) : '剛好平'}`);
+    });
+    if(lastCalc.transfers.length){
+        lines.push('', '轉帳建議：');
+        lastCalc.transfers.forEach(t => lines.push(`${t.from} → ${t.to}：${fmt0(t.amt)} 元`));
+    }
+    const text = lines.join('\n');
+    navigator.clipboard.writeText(text).then(
+        () => { setSync('local', '✅ 已複製到剪貼簿'); },
+        () => { alert(text); }
+    );
+}
+
+function exportCSV(){
+    const rows = [['日期','分類','項目','金額','幣別','付款人','折合台幣']];
+    state.expenses.forEach(ex => {
+        const t = toTWD(Number(ex.cost)||0, ex.currency);
+        rows.push([ex.date, ex.cat, ex.item, ex.cost, ex.currency, ex.payer, t === null ? '未設匯率' : Math.round(t)]);
+    });
+    const csv = rows.map(r => r.map(v => {
+        const s = String(v == null ? '' : v);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+    }).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${state.trip.name || 'travel'}支出.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* =========================================================
+   換算
+   ========================================================= */
+function renderConvertSelects(){
+    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+    ['cv-from','cv-to'].forEach(id => {
+        const sel = document.getElementById(id);
+        const cur = sel.value;
+        sel.innerHTML = codes.map(k => `<option value="${k}">${esc(curLabel(k))}</option>`).join('');
+        sel.value = codes.includes(cur) ? cur : (id === 'cv-from' && codes.length > 1 ? codes[1] : 'TWD');
+    });
+}
+
+function doConvert(){
+    const amt = Number(document.getElementById('cv-amount').value) || 0;
+    const from = document.getElementById('cv-from').value || 'TWD';
+    const to = document.getElementById('cv-to').value || 'TWD';
+    const rf = rateOf(from), rt = rateOf(to);
+    const line = document.getElementById('cv-rate-line');
+    const out = document.getElementById('cv-result');
+
+    if(!rf || !rt){
+        out.textContent = '請先設定匯率';
+        line.textContent = '這個幣別還沒填匯率（⚙️ 設定分頁）';
+        document.getElementById('cv-table').innerHTML = '';
+        return;
+    }
+    const unit = rf / rt;              // 1 from = unit to
+    line.textContent = `1 ${from} = ${fmt(unit)} ${to}`;
+    const res = amt * unit;
+    out.textContent = `${fmt(res)} ${to}`;
+
+    document.getElementById('cv-th-result').textContent = `換成 ${to}`;
+    const samples = [100,500,1000,5000,10000];
+    document.getElementById('cv-table').innerHTML = samples.map(s =>
+        `<tr><td>${fmt0(s)} ${from}</td><td class="num">${fmt(s * unit)} ${to}</td></tr>`).join('');
+}
+
+/* =========================================================
+   行李清單
+   ========================================================= */
+function ensurePacking(){
+    if(!state.packing.length){
+        PACK_TEMPLATES.base.forEach(([cat, text]) => {
+            state.packing.push({id:uid(), text, cat, done:false, custom:false});
+        });
+    }
+}
+
+function renderPacking(){
+    ensurePacking();
+    const box = document.getElementById('pack-list');
+    box.innerHTML = '';
+    const groups = {};
+    state.packing.forEach((p, i) => {
+        (groups[p.cat] = groups[p.cat] || []).push({p, i});
+    });
+    Object.keys(groups).forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'pcat';
+        const h = document.createElement('h4');
+        h.textContent = `${cat}（${groups[cat].filter(g => g.p.done).length}/${groups[cat].length}）`;
+        sec.appendChild(h);
+        groups[cat].forEach(({p, i}) => {
+            const item = document.createElement('div');
+            item.className = 'pitem' + (p.done ? ' done' : '');
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.checked = !!p.done;
+            cb.onchange = e => {
+                state.packing[i].done = e.target.checked;
+                item.classList.toggle('done', e.target.checked);
+                updatePackProgress(); refreshPackHeads(); scheduleSave();
+            };
+
+            const span = document.createElement('span');
+            span.textContent = p.text;
+
+            const del = document.createElement('button');
+            del.type = 'button'; del.textContent = '✕';
+            del.onclick = () => { state.packing.splice(i,1); renderPacking(); scheduleSave(); };
+
+            item.append(cb, span, del);
+            sec.appendChild(item);
+        });
+        box.appendChild(sec);
+    });
+    updatePackProgress();
+}
+
+function refreshPackHeads(){ renderPacking(); }
+
+function updatePackProgress(){
+    const total = state.packing.length;
+    const done = state.packing.filter(p => p.done).length;
+    const pct = total ? done / total * 100 : 0;
+    document.getElementById('pack-prog').style.width = pct + '%';
+    document.getElementById('pack-prog-text').textContent = `${done} / ${total} 已完成`;
+}
+
+function addTemplate(){
+    const key = document.getElementById('pack-template').value;
+    const list = PACK_TEMPLATES[key] || [];
+    list.forEach(([cat, text]) => {
+        if(!state.packing.some(p => p.text === text)) state.packing.push({id:uid(), text, cat, done:false, custom:false});
+    });
+    renderPacking(); scheduleSave();
+}
+
+function addCustomPack(){
+    const inp = document.getElementById('pack-new');
+    const text = inp.value.trim();
+    if(!text) return;
+    state.packing.push({id:uid(), text, cat:document.getElementById('pack-cat').value, done:false, custom:true});
+    inp.value = '';
+    renderPacking(); scheduleSave();
+}
+
+function resetPacking(){
+    if(!confirm('清空行李清單，重新載入通用清單？')) return;
+    state.packing = [];
+    renderPacking(); scheduleSave();
+}
+
+/* =========================================================
+   旅途工具
+   ========================================================= */
+function renderDestInfo(){
+    const d = DEST_MAP[state.trip.dest] || DEST_MAP.OTHER;
+    document.getElementById('tool-dest-name').textContent = d.cn;
+    const rows = [
+        ['主要幣別', `${d.cur} ${CURRENCIES[d.cur] ? CURRENCIES[d.cur].cn : ''}`],
+        ['時區', d.tz],
+        ['電壓', `${d.v}／${d.hz}`],
+        ['插座', d.plug],
+        ['在地緊急', d.emg],
+        ['外交部專線', '+886-800-085-095（海外付費）']
+    ];
+    document.getElementById('dest-info').innerHTML = rows.map(([k,v]) =>
+        `<div class="info-item"><div class="k">${k}</div><div>${esc(v)}</div></div>`).join('');
+    renderClocks();
+    updateTZDiff();
+}
+
+function tzOffsetMin(tz, d){
+    const p = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hour12: false,
+        year:'numeric', month:'2-digit', day:'2-digit',
+        hour:'2-digit', minute:'2-digit', second:'2-digit'
+    }).formatToParts(d).reduce((a, x) => (a[x.type] = x.value, a), {});
+    const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
+    return Math.round((asUTC - Math.floor(d.getTime() / 1000) * 1000) / 60000);
+}
+
+function renderClocks(){
+    const d = DEST_MAP[state.trip.dest] || DEST_MAP.OTHER;
+    const now = new Date();
+    const tzD = d.tz || 'Asia/Taipei';
+    const fmtT = tz => new Intl.DateTimeFormat('zh-TW', {timeZone:tz, hour12:false, hour:'2-digit', minute:'2-digit'}).format(now);
+    const fmtDay = tz => new Intl.DateTimeFormat('zh-TW', {timeZone:tz, month:'numeric', day:'numeric', weekday:'short'}).format(now);
+    try{
+        document.getElementById('clock-dest').textContent = fmtT(tzD);
+        document.getElementById('clock-dest-day').textContent = fmtDay(tzD);
+        document.getElementById('clock-home').textContent = fmtT('Asia/Taipei');
+        document.getElementById('clock-home-day').textContent = fmtDay('Asia/Taipei');
+    }catch(e){
+        document.getElementById('clock-dest').textContent = '—';
+    }
+}
+
+function updateTZDiff(){
+    const d = DEST_MAP[state.trip.dest] || DEST_MAP.OTHER;
+    const el = document.getElementById('tz-diff');
+    if(!d.tz || d.code === 'OTHER'){ el.textContent = ''; return; }
+    try{
+        const diff = (tzOffsetMin(d.tz, new Date()) - tzOffsetMin('Asia/Taipei', new Date())) / 60;
+        if(Math.abs(diff) < 0.01) el.textContent = `${d.cn}與台灣沒有時差。`;
+        else el.textContent = `${d.cn}比台灣${diff > 0 ? '快' : '慢'} ${Math.abs(diff)} 小時。`;
+    }catch(e){ el.textContent = ''; }
+}
+
+function checkPassport(){
+    const val = document.getElementById('pp-date').value;
+    const box = document.getElementById('pp-result');
+    if(!val){ box.innerHTML = ''; return; }
+    const exp = new Date(val + 'T00:00:00');
+    const base = state.trip.end ? new Date(state.trip.end + 'T00:00:00') : new Date();
+    const baseLabel = state.trip.end ? '回程日' : '今天';
+    const sixAfter = new Date(base.getTime());
+    sixAfter.setMonth(sixAfter.getMonth() + 6);
+    const months = Math.floor((exp - base) / (1000 * 60 * 60 * 24 * 30.44));
+    if(exp >= sixAfter){
+        box.innerHTML = `<div class="okbox">✅ 到${baseLabel}還有約 ${months} 個月效期，符合多數國家的 6 個月規定。</div>`;
+    } else if(exp > base){
+        box.innerHTML = `<div class="warn">⚠️ 到${baseLabel}只剩約 ${months} 個月效期。部分國家（如泰國、越南、歐洲申根）要求 6 個月以上，建議先換護照。</div>`;
+    } else {
+        box.innerHTML = `<div class="warn">🚫 護照在${baseLabel}前就過期了，一定得先換發。</div>`;
+    }
+}
+
+function calcTip(){
+    const bill = Number(document.getElementById('tip-bill').value) || 0;
+    const svc = Number(document.getElementById('tip-svc').value) || 0;
+    const tax = Number(document.getElementById('tip-tax').value) || 0;
+    const tipP = Number(document.getElementById('tip-rate').value) || 0;
+    const ppl = Math.max(1, Number(document.getElementById('tip-people').value) || 1);
+
+    const svcAmt = bill * svc / 100;
+    const taxAmt = bill * tax / 100;
+    const tipAmt = bill * tipP / 100;
+    const total = bill + svcAmt + taxAmt + tipAmt;
+
+    document.getElementById('tip-result').innerHTML = `
+        <div>服務費<span>${fmt(svcAmt)}</span></div>
+        <div>稅<span>${fmt(taxAmt)}</span></div>
+        <div>小費<span>${fmt(tipAmt)}</span></div>
+        <div>總金額<span>${fmt(total)}</span></div>
+        <div>每人分攤<span>${fmt(total / ppl)}</span></div>
+    `;
+}
+
+/* =========================================================
+   Gist 同步
+   ========================================================= */
+function ghFields(){
+    return {
+        token: (document.getElementById('gh-token').value || '').trim(),
+        gist: (document.getElementById('gh-gist').value || '').trim()
+    };
+}
+
+async function loadFromGist(manual){
+    const {token, gist} = ghFields();
+    if(!token || !gist){
+        if(manual) setSync('local', '請先填 Token 與 Gist ID');
+        return;
+    }
+    state.gh = {token, gist};
+    localStorage.setItem(LS_GH, JSON.stringify({token, gist}));
+    setSync('pending', '正在從雲端載入…');
+    isSyncing = true;
+    try{
+        const res = await fetch(`https://api.github.com/gists/${gist}`, {
+            headers: {Authorization:`token ${token}`}, cache:'no-store'
+        });
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const file = data.files && (data.files['data.json'] || data.files[Object.keys(data.files)[0]]);
+        if(file && file.content){
+            state = migrate(JSON.parse(file.content));
+            state.gh = {token, gist};
+            persist();
+            renderAll();
+            setSync('ok', '☁️ 已載入雲端資料');
+        } else {
+            setSync('ok', '雲端是空的，儲存後會建立');
+        }
+    }catch(e){
+        setSync('err', '載入失敗，檢查 Token／Gist ID');
+    }
+    isSyncing = false;
+}
+
+async function saveToGist(manual){
+    const {token, gist} = ghFields();
+    if(!token || !gist){
+        if(manual) setSync('local', '請先填 Token 與 Gist ID');
+        persist();
+        return;
+    }
+    state.gh = {token, gist};
+    localStorage.setItem(LS_GH, JSON.stringify({token, gist}));
+    setSync('pending', '正在上傳雲端…');
+    try{
+        const payload = {
+            files: {'data.json': {content: JSON.stringify(strippedState(), null, 2)}}
+        };
+        const res = await fetch(`https://api.github.com/gists/${gist}`, {
+            method:'PATCH',
+            headers:{Authorization:`token ${token}`, 'Content-Type':'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        const t = new Date();
+        setSync('ok', `☁️ 已同步 ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`);
+    }catch(e){
+        setSync('err', '上傳失敗，稍後會再試');
+    }
+}
+
+function copyShareLink(){
+    const {token, gist} = ghFields();
+    const base = location.origin + location.pathname;
+    if(!token || !gist){ alert('先填 Token 與 Gist ID，才能產生共用連結'); return; }
+    const url = `${base}?token=${encodeURIComponent(token)}&id=${encodeURIComponent(gist)}`;
+    navigator.clipboard.writeText(url).then(
+        () => alert('已複製。注意：這個連結等於帳號權限，只傳給信任的人。'),
+        () => prompt('複製這個連結：', url)
+    );
+}
+
+function clearAll(){
+    if(!confirm('清空這台裝置上的資料？雲端的不會動。')) return;
+    localStorage.removeItem(LS_KEY);
+    state = defaultState();
+    renderAll();
+}
+
+/* =========================================================
+   匯率抓取
+   ========================================================= */
+async function fetchRates(){
+    if(!state.currencies.length){ setRateMsg('目前沒有外幣需要更新'); return; }
+    setRateMsg('正在抓取最新匯率…');
+    try{
+        const res = await fetch('https://open.er-api.com/v6/latest/TWD', {cache:'no-store'});
+        const data = await res.json();
+        if(data.result !== 'success' || !data.rates) throw new Error('bad');
+        let updated = 0;
+        state.currencies.forEach(c => {
+            const r = data.rates[c.code];
+            if(r > 0){ c.rate = Math.round((1 / r) * 10000) / 10000; updated++; }
+        });
+        state.rateUpdatedAt = new Date().toLocaleString('zh-TW', {hour12:false});
+        renderCurrencyRows();
+        refreshAfterCurrencyChange();
+        setRateMsg(`已更新 ${updated} 種幣別（1 外幣 = ? TWD）。`);
+        scheduleSave();
+    }catch(e){
+        setRateMsg('抓取失敗（可能是網路或額度問題），可手動填匯率。');
+    }
+}
+function setRateMsg(t){ document.getElementById('rate-msg').textContent = t; }
+
+/* =========================================================
+   分頁 & 初始化
+   ========================================================= */
+function switchTab(name){
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.tab-panel').forEach(p => p.style.display = p.dataset.panel === name ? '' : 'none');
+    window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function bindStatic(){
+    document.getElementById('tabs').addEventListener('click', e => {
+        const b = e.target.closest('.tab');
+        if(b) switchTab(b.dataset.tab);
+    });
+    const tn = document.getElementById('t-name');
+    tn.oninput = e => { state.trip.name = e.target.value; updateTripLine(); scheduleSave(); };
+
+    const ds = document.getElementById('t-dest');
+    ds.onchange = e => {
+        state.trip.dest = e.target.value;
+        const d = DEST_MAP[state.trip.dest];
+        // 目的地換了就順手帶入該國幣別（已有就不重複）
+        if(d && d.cur !== 'TWD' && !state.currencies.some(c => c.code === d.cur)){
+            if(state.currencies.length === 1 && !state.currencies[0].rate) state.currencies = [];
+            state.currencies.push({code:d.cur, rate:0});
+            renderCurrencyRows(); renderMembers(); renderExpenses();
+        }
+        updateTripLine(); renderDestInfo(); refreshAfterCurrencyChange(); scheduleSave();
+    };
+
+    const ts = document.getElementById('t-start');
+    ts.onchange = e => {
+        state.trip.start = e.target.value;
+        updateTripLine(); checkPassport(); scheduleSave();
+    };
+    const te = document.getElementById('t-end');
+    te.onchange = e => {
+        state.trip.end = e.target.value;
+        updateTripLine(); checkPassport(); scheduleSave();
+    };
+
+    const ph = document.getElementById('pot-holder');
+    ph.onchange = e => { state.potHolder = e.target.value; scheduleSave(); };
+
+    // 網址參數帶 token / id 時自動連線
+    const q = new URLSearchParams(location.search);
+    const qt = q.get('token'), qid = q.get('id');
+    if(qt && qid){
+        state.gh = {token:qt, gist:qid};
+        localStorage.setItem(LS_GH, JSON.stringify(state.gh));
+        // 把金鑰從網址列清掉，避免留在瀏覽紀錄／被截圖分享
+        try{ history.replaceState(null, '', location.pathname); }catch(e){}
+    }
+}
+
+function renderAll(){
+    renderTrips();
+    renderCurrencyRows();
+    renderMembers();
+    renderExpenses();
+    refreshPayerOptions();
+    renderPotHolder();
+    renderConvertSelects();
+    doConvert();
+    renderPacking();
+    renderDestInfo();
+    calcTip();
+    checkPassport();
+    document.getElementById('gh-token').value = state.gh.token || '';
+    document.getElementById('gh-gist').value = state.gh.gist || '';
+    if(!state.packing.length) ensurePacking();
+}
+
+(function init(){
+    state = loadLocal() || defaultState();
+    try{
+        const saved = JSON.parse(localStorage.getItem(LS_GH) || 'null');
+        if(saved && saved.token){ state.gh = {token:saved.token, gist:saved.gist || ''}; }
+    }catch(e){}
+    if(!state.gh.token){
+        const oldToken = localStorage.getItem('travel_gh_token');
+        const oldGist = localStorage.getItem('travel_gist_id');
+        if(oldToken) state.gh = {token:oldToken, gist:oldGist || ''};
+    }
+    bindStatic();
+    renderAll();
+    setSync(state.gh.token && state.gh.gist ? 'pending' : 'local',
+            state.gh.token && state.gh.gist ? '準備連線雲端…' : '已存本機（未連雲端）');
+
+    if(state.gh.token && state.gh.gist){
+        loadFromGist(false).then(() => renderAll());
+    }
+    setInterval(renderClocks, 15000);
+    setInterval(updateTZDiff, 60000);
+    window.addEventListener('beforeunload', persist);
+})();
+</script>
 </body>
 </html>

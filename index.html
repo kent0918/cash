@@ -163,13 +163,20 @@
       <button class="btn-sm btn-light" onclick="connectSync()">連線同步</button>
       <button class="btn-sm btn-ghost" onclick="toggleConfig()">⚙️</button>
     </div>
-    <!-- Firebase 設定抽屜（已預填 kent-workspace 設定） -->
+    <!-- Firebase 設定抽屜 -->
     <div id="configPanel" style="display:none; margin-top:10px; background:rgba(0,0,0,0.18); padding:10px; border-radius:8px;">
-      <div style="font-size:0.75rem; margin-bottom:4px;">Firebase Realtime Database 網址（已內建 kent-workspace，亦可自訂覆寫）：</div>
-      <div style="display:flex; gap:6px;">
+      <div style="font-size:0.75rem; margin-bottom:6px;">Firebase Realtime Database 網址（已內建 kent-workspace，亦可自訂覆寫）：</div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
         <input type="text" id="firebaseUrlInput" placeholder="https://kent-workspace-default-rtdb.firebaseio.com" style="flex:1; padding:6px; border-radius:6px; border:none; font-size:0.8rem;" />
         <button class="btn-sm btn-light" onclick="saveFirebaseUrl()">儲存</button>
         <button class="btn-sm btn-ghost" onclick="resetFirebaseUrl()">還原預設</button>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <label style="color:white; margin:0; font-size:0.75rem; white-space:nowrap;">同步節點：</label>
+        <select id="syncNodeSelect" onchange="changeSyncNode()" style="padding:5px 8px; font-size:0.8rem; border-radius:6px; border:none; flex:1;">
+          <option value="travelKitRooms">travelKitRooms（旅遊分帳節點）</option>
+          <option value="sync_rooms">sync_rooms（共用同步房間節點）</option>
+        </select>
       </div>
     </div>
   </div>
@@ -327,6 +334,7 @@
     };
 
     const DEFAULT_FIREBASE_URL = firebaseConfig.databaseURL;
+    const ALLOWED_PUBLIC_NODES = ["travelKitRooms", "sync_rooms"];
 
     let state = {
       members: ["我", "AAA", "BBB"],
@@ -348,11 +356,16 @@
     let selectedParticipants = [];
     let syncCode = localStorage.getItem('trip_sync_code') || 'TW001';
     let firebaseUrl = localStorage.getItem('trip_firebase_url') || DEFAULT_FIREBASE_URL;
+    let syncNode = localStorage.getItem('trip_sync_node') || 'travelKitRooms';
+    if (!ALLOWED_PUBLIC_NODES.includes(syncNode)) {
+      syncNode = 'travelKitRooms';
+    }
     let syncTimer = null;
 
     window.onload = () => {
       document.getElementById('syncCodeInput').value = syncCode;
       document.getElementById('firebaseUrlInput').value = firebaseUrl;
+      document.getElementById('syncNodeSelect').value = syncNode;
       loadLocalData();
       renderAll();
       if (syncCode && firebaseUrl) {
@@ -382,6 +395,21 @@
       if (syncCode) connectSync();
     }
 
+    function changeSyncNode() {
+      const selected = document.getElementById('syncNodeSelect').value;
+      if (ALLOWED_PUBLIC_NODES.includes(selected)) {
+        syncNode = selected;
+        localStorage.setItem('trip_sync_node', syncNode);
+        if (syncCode && firebaseUrl) {
+          connectSync();
+        }
+      }
+    }
+
+    function getSyncEndpoint() {
+      return `${firebaseUrl}/${syncNode}/${encodeURIComponent(syncCode)}.json`;
+    }
+
     async function connectSync() {
       syncCode = document.getElementById('syncCodeInput').value.trim();
       if (!syncCode) {
@@ -407,11 +435,11 @@
     async function pullFromCloud() {
       if (!firebaseUrl || !syncCode) return;
       try {
-        const res = await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json?auth=${encodeURIComponent(firebaseConfig.apiKey)}`);
+        const res = await fetch(getSyncEndpoint());
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data && Array.isArray(data.members)) {
-          const localKey = `trip_data_${syncCode}`;
+          const localKey = `trip_data_${syncNode}_${syncCode}`;
           const localRaw = localStorage.getItem(localKey);
           const remoteRaw = JSON.stringify(data);
           if (localRaw !== remoteRaw) {
@@ -422,7 +450,7 @@
         } else if (state.records.length > 0 || state.members.length > 0) {
           await pushToCloud();
         }
-        document.getElementById('syncStatus').innerText = `🟢 已同步 (${syncCode})`;
+        document.getElementById('syncStatus').innerText = `🟢 ${syncNode} (${syncCode})`;
       } catch (e) {
         document.getElementById('syncStatus').innerText = `本機/離線 (${syncCode})`;
       }
@@ -431,20 +459,25 @@
     async function pushToCloud() {
       if (!firebaseUrl || !syncCode) return;
       try {
-        const res = await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json?auth=${encodeURIComponent(firebaseConfig.apiKey)}`, {
+        const payload = {
+          ...state,
+          syncCode,
+          updatedAt: new Date().toISOString()
+        };
+        const res = await fetch(getSyncEndpoint(), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state)
+          body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        document.getElementById('syncStatus').innerText = `🟢 已同步 (${syncCode})`;
+        document.getElementById('syncStatus').innerText = `🟢 ${syncNode} (${syncCode})`;
       } catch (e) {
         document.getElementById('syncStatus').innerText = `本機/離線 (${syncCode})`;
       }
     }
 
     function saveLocalData(shouldPush = true) {
-      const key = `trip_data_${syncCode || 'default'}`;
+      const key = `trip_data_${syncNode}_${syncCode || 'default'}`;
       const serialized = JSON.stringify(state);
       localStorage.setItem(key, serialized);
       if (shouldPush && firebaseUrl && syncCode) {
@@ -453,11 +486,17 @@
     }
 
     function loadLocalData() {
-      const key = `trip_data_${syncCode || 'default'}`;
-      const saved = localStorage.getItem(key);
+      const key = `trip_data_${syncNode}_${syncCode || 'default'}`;
+      let saved = localStorage.getItem(key);
+      if (!saved) {
+        saved = localStorage.getItem(`trip_data_${syncCode || 'default'}`);
+      }
       if (saved) {
         try {
-          state = JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.members) && Array.isArray(parsed.records)) {
+            state = { members: parsed.members, records: parsed.records };
+          }
         } catch (e) {}
       }
       selectedParticipants = [...state.members];

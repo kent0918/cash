@@ -530,10 +530,10 @@ function defaultState(){
         currencies:[{code:'THB', rate:0.98}],
         curTs: nowTs(),
         rateUpdatedAt:'',
-        members:[ mkMember(''), mkMember('') ],
+        members:[],
         potHolder:'',
         holderTs: nowTs(),
-        expenses:[ mkExpense({currency:'THB'}) ],
+        expenses:[],
         packing:[]
     };
 }
@@ -590,7 +590,6 @@ function migrate(raw){
     if(raw.potHolder !== undefined) s.potHolder = raw.potHolder || '';
     s.holderTs = raw.holderTs || nowTs();
 
-    if(!s.members.length) s.members = [mkMember('')];
     if(!s.expenses.length) s.expenses = [];
     return s;
 }

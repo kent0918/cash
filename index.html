@@ -129,6 +129,9 @@
       display: flex; justify-content: space-between; align-items: center;
       padding: 8px 12px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; font-size: 0.9rem;
     }
+    .note-box {
+      margin-top: 8px; padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; line-height: 1.5;
+    }
 
     /* 底部導覽列 */
     .bottom-nav {
@@ -153,25 +156,26 @@
   <div class="top-bar">
     <div class="top-bar-row">
       <h1 class="app-title">✈️ 旅遊公費與分帳</h1>
-      <span id="syncStatus" class="status-badge">本機模式</span>
+      <span id="syncStatus" class="status-badge">準備連線</span>
     </div>
     <div class="sync-box">
-      <input type="text" id="syncCodeInput" placeholder="輸入團隊同步碼 (如: 2026東京行)" />
+      <input type="text" id="syncCodeInput" placeholder="輸入團隊同步碼 (如: TW001)" />
       <button class="btn-sm btn-light" onclick="connectSync()">連線同步</button>
       <button class="btn-sm btn-ghost" onclick="toggleConfig()">⚙️</button>
     </div>
-    <!-- Firebase 設定抽屜 -->
-    <div id="configPanel" style="display:none; margin-top:10px; background:rgba(0,0,0,0.15); padding:10px; border-radius:8px;">
-      <div style="font-size:0.75rem; margin-bottom:4px;">貼上 Firebase Realtime Database 網址即可開啟多人即時同步（留空則為單機模式）：</div>
+    <!-- Firebase 設定抽屜（已預填 kent-workspace 設定） -->
+    <div id="configPanel" style="display:none; margin-top:10px; background:rgba(0,0,0,0.18); padding:10px; border-radius:8px;">
+      <div style="font-size:0.75rem; margin-bottom:4px;">Firebase Realtime Database 網址（已內建 kent-workspace，亦可自訂覆寫）：</div>
       <div style="display:flex; gap:6px;">
-        <input type="text" id="firebaseUrlInput" placeholder="https://你的專案.firebaseio.com" style="flex:1; padding:6px; border-radius:6px; border:none; font-size:0.8rem;" />
+        <input type="text" id="firebaseUrlInput" placeholder="https://kent-workspace-default-rtdb.firebaseio.com" style="flex:1; padding:6px; border-radius:6px; border:none; font-size:0.8rem;" />
         <button class="btn-sm btn-light" onclick="saveFirebaseUrl()">儲存</button>
+        <button class="btn-sm btn-ghost" onclick="resetFirebaseUrl()">還原預設</button>
       </div>
     </div>
   </div>
 
   <div class="container">
-    <!-- 總覽卡片 (永遠顯示在最上方) -->
+    <!-- 總覽卡片 -->
     <div class="card">
       <div class="summary-grid">
         <div class="summary-item">
@@ -310,35 +314,50 @@
   </div>
 
   <script>
+    // Firebase 專案設定（kent-workspace）
+    const firebaseConfig = {
+      apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
+      authDomain: "kent-workspace.firebaseapp.com",
+      databaseURL: "https://kent-workspace-default-rtdb.firebaseio.com",
+      projectId: "kent-workspace",
+      storageBucket: "kent-workspace.firebasestorage.app",
+      messagingSenderId: "309441104197",
+      appId: "1:309441104197:web:a386212205c7b14a69d62c",
+      measurementId: "G-G5DBDE2989"
+    };
+
+    const DEFAULT_FIREBASE_URL = firebaseConfig.databaseURL;
+
     let state = {
-      members: ["我", "旅伴A", "旅伴B"],
+      members: ["我", "AAA", "BBB"],
       records: []
     };
 
-    // 快取最新計算結果，供複製 LINE 文字使用
     let latestSummary = {
       poolDeposit: 0,
       poolSpent: 0,
       poolBalance: 0,
       splitTotal: 0,
+      fairPoolShareEach: 0,
       stats: {},
-      settlementTexts: []
+      splitSettlementTexts: [],
+      combinedSettlementTexts: []
     };
 
     let currentType = 'pool';
     let selectedParticipants = [];
-    let syncCode = localStorage.getItem('trip_sync_code') || '';
-    let firebaseUrl = localStorage.getItem('trip_firebase_url') || '';
+    let syncCode = localStorage.getItem('trip_sync_code') || 'TW001';
+    let firebaseUrl = localStorage.getItem('trip_firebase_url') || DEFAULT_FIREBASE_URL;
     let syncTimer = null;
 
     window.onload = () => {
       document.getElementById('syncCodeInput').value = syncCode;
       document.getElementById('firebaseUrlInput').value = firebaseUrl;
       loadLocalData();
+      renderAll();
       if (syncCode && firebaseUrl) {
         connectSync();
       }
-      renderAll();
     };
 
     function toggleConfig() {
@@ -356,10 +375,17 @@
       else alert('網址已儲存！請在上方輸入「同步碼」並點擊連線。');
     }
 
+    function resetFirebaseUrl() {
+      firebaseUrl = DEFAULT_FIREBASE_URL;
+      document.getElementById('firebaseUrlInput').value = firebaseUrl;
+      localStorage.setItem('trip_firebase_url', firebaseUrl);
+      if (syncCode) connectSync();
+    }
+
     async function connectSync() {
       syncCode = document.getElementById('syncCodeInput').value.trim();
       if (!syncCode) {
-        alert('請先輸入團隊同步碼（例如：2026東京行）');
+        alert('請先輸入團隊同步碼（例如：TW001）');
         return;
       }
       localStorage.setItem('trip_sync_code', syncCode);
@@ -381,38 +407,46 @@
     async function pullFromCloud() {
       if (!firebaseUrl || !syncCode) return;
       try {
-        const res = await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json`);
+        const res = await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json?auth=${encodeURIComponent(firebaseConfig.apiKey)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (data && data.members) {
-          state = data;
-          saveLocalData(false);
-          renderAll();
-        } else {
+        if (data && Array.isArray(data.members)) {
+          const localKey = `trip_data_${syncCode}`;
+          const localRaw = localStorage.getItem(localKey);
+          const remoteRaw = JSON.stringify(data);
+          if (localRaw !== remoteRaw) {
+            state = data;
+            localStorage.setItem(localKey, remoteRaw);
+            renderAll();
+          }
+        } else if (state.records.length > 0 || state.members.length > 0) {
           await pushToCloud();
         }
         document.getElementById('syncStatus').innerText = `🟢 已同步 (${syncCode})`;
       } catch (e) {
-        document.getElementById('syncStatus').innerText = '🔴 同步失敗';
+        document.getElementById('syncStatus').innerText = `本機/離線 (${syncCode})`;
       }
     }
 
     async function pushToCloud() {
       if (!firebaseUrl || !syncCode) return;
       try {
-        await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json`, {
+        const res = await fetch(`${firebaseUrl}/trips/${encodeURIComponent(syncCode)}.json?auth=${encodeURIComponent(firebaseConfig.apiKey)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state)
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         document.getElementById('syncStatus').innerText = `🟢 已同步 (${syncCode})`;
       } catch (e) {
-        document.getElementById('syncStatus').innerText = '🔴 上傳失敗';
+        document.getElementById('syncStatus').innerText = `本機/離線 (${syncCode})`;
       }
     }
 
     function saveLocalData(shouldPush = true) {
       const key = `trip_data_${syncCode || 'default'}`;
-      localStorage.setItem(key, JSON.stringify(state));
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(key, serialized);
       if (shouldPush && firebaseUrl && syncCode) {
         pushToCloud();
       }
@@ -422,7 +456,9 @@
       const key = `trip_data_${syncCode || 'default'}`;
       const saved = localStorage.getItem(key);
       if (saved) {
-        state = JSON.parse(saved);
+        try {
+          state = JSON.parse(saved);
+        } catch (e) {}
       }
       selectedParticipants = [...state.members];
     }
@@ -594,7 +630,31 @@
       `;
     }
 
-    // 一鍵複製結算明細至剪貼簿（適合貼到 LINE 群組）
+    function buildTransfersFromNetMap(netMap) {
+      let debtors = [];
+      let creditors = [];
+      Object.keys(netMap).forEach(name => {
+        const val = Math.round(netMap[name]);
+        if (val < -1) debtors.push({ name, amount: -val });
+        else if (val > 1) creditors.push({ name, amount: val });
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const pairs = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        pairs.push({ from: debtors[i].name, to: creditors[j].name, amount: pay });
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount === 0) i++;
+        if (creditors[j].amount === 0) j++;
+      }
+      return pairs;
+    }
+
     function copySettlementForLine() {
       const tripName = syncCode ? `【${syncCode}】` : '【旅遊帳目】';
       const lines = [
@@ -603,30 +663,35 @@
         `💰 公費池總存入：$${latestSummary.poolDeposit.toLocaleString()}`,
         `💸 公費池總支出：$${latestSummary.poolSpent.toLocaleString()}`,
         `🏦 公費目前剩餘：$${latestSummary.poolBalance.toLocaleString()}`,
+        `📌 每人公費均攤支出：$${Math.round(latestSummary.fairPoolShareEach).toLocaleString()}`,
         ``
       ];
 
-      if (latestSummary.poolBalance > 0 && state.members.length > 0) {
-        const refundEach = Math.floor(latestSummary.poolBalance / state.members.length);
-        lines.push(`💡 公費若均分退還，每人約可拿回 $${refundEach.toLocaleString()}`);
-        lines.push(``);
-      }
-
-      lines.push(`🔄 個人代墊轉帳建議：`);
-      if (latestSummary.settlementTexts.length > 0) {
-        latestSummary.settlementTexts.forEach(t => lines.push(`• ${t}`));
+      lines.push(`🔄 個人代墊分攤轉帳：`);
+      if (latestSummary.splitSettlementTexts.length > 0) {
+        latestSummary.splitSettlementTexts.forEach(t => lines.push(`• ${t}`));
       } else {
         lines.push(`• 代墊帳目已平衡，無需互相轉帳`);
       }
 
       lines.push(``);
-      lines.push(`👤 個人收支一覽：`);
+      lines.push(`⚖️ 公費差異＋代墊合併結算：`);
+      if (latestSummary.combinedSettlementTexts.length > 0) {
+        latestSummary.combinedSettlementTexts.forEach(t => lines.push(`• ${t}`));
+      } else {
+        lines.push(`• 整體帳目已平衡`);
+      }
+
+      lines.push(``);
+      lines.push(`👤 個人收支明細：`);
       state.members.forEach(m => {
-        const s = latestSummary.stats[m] || { paidSplit: 0, owedSplit: 0, personalSpent: 0 };
-        const net = Math.round(s.paidSplit - s.owedSplit);
-        const netStr = net > 0 ? `應收回 $${net.toLocaleString()}` :
-                       net < 0 ? `應支付 $${Math.abs(net).toLocaleString()}` : `已結清`;
-        lines.push(`• ${m}：${netStr}（代墊$${Math.round(s.paidSplit).toLocaleString()} / 應攤$${Math.round(s.owedSplit).toLocaleString()} / 私帳$${Math.round(s.personalSpent).toLocaleString()}）`);
+        const s = latestSummary.stats[m] || { paidSplit: 0, owedSplit: 0, personalSpent: 0, poolDeposited: 0, poolDiff: 0, totalNet: 0 };
+        const totalNet = Math.round(s.totalNet);
+        const totalStr = totalNet > 0 ? `合併應收回 $${totalNet.toLocaleString()}` :
+                         totalNet < 0 ? `合併應支付 $${Math.abs(totalNet).toLocaleString()}` : `合併已結清`;
+        lines.push(`• ${m}：${totalStr}`);
+        lines.push(`  公費繳$${Math.round(s.poolDeposited).toLocaleString()} / 均攤$${Math.round(latestSummary.fairPoolShareEach).toLocaleString()}（差額 ${s.poolDiff >= 0 ? '+' : ''}$${Math.round(s.poolDiff).toLocaleString()}）`);
+        lines.push(`  代墊$${Math.round(s.paidSplit).toLocaleString()} / 應攤$${Math.round(s.owedSplit).toLocaleString()} / 私帳$${Math.round(s.personalSpent).toLocaleString()}`);
       });
 
       const textToCopy = lines.join('\n');
@@ -663,7 +728,6 @@
       }, 2000);
     }
 
-    // 匯出 CSV 備份檔（含 UTF-8 BOM 避免 Excel 亂碼）
     function exportToCSV() {
       if (state.records.length === 0) {
         alert('目前沒有任何帳目紀錄可匯出！');
@@ -719,7 +783,15 @@
 
       const stats = {};
       state.members.forEach(m => {
-        stats[m] = { paidSplit: 0, owedSplit: 0, personalSpent: 0, poolDeposited: 0 };
+        stats[m] = {
+          paidSplit: 0,
+          owedSplit: 0,
+          personalSpent: 0,
+          poolDeposited: 0,
+          poolDiff: 0,
+          splitNet: 0,
+          totalNet: 0
+        };
       });
 
       state.records.forEach(r => {
@@ -740,7 +812,22 @@
         }
       });
 
+      const memberCount = state.members.length || 1;
+      const fairPoolShareEach = totalPoolSpent / memberCount;
       const poolBalance = totalDeposit - totalPoolSpent;
+
+      const splitNetMap = {};
+      const combinedNetMap = {};
+
+      state.members.forEach(m => {
+        const s = stats[m];
+        s.poolDiff = s.poolDeposited - fairPoolShareEach;
+        s.splitNet = s.paidSplit - s.owedSplit;
+        s.totalNet = s.poolDiff + s.splitNet;
+        splitNetMap[m] = s.splitNet;
+        combinedNetMap[m] = s.totalNet;
+      });
+
       document.getElementById('poolBalance').innerText = `$${poolBalance.toLocaleString()}`;
       document.getElementById('poolBalance').className = `summary-val ${poolBalance >= 0 ? 'text-green' : 'text-red'}`;
       document.getElementById('poolSpent').innerText = `$${totalPoolSpent.toLocaleString()}`;
@@ -758,9 +845,13 @@
       `).join('');
 
       document.getElementById('memberStatsList').innerHTML = state.members.map(m => {
-        const netSplit = Math.round(stats[m].paidSplit - stats[m].owedSplit);
-        const netLabel = netSplit > 0 ? `<span class="text-green">應收回 $${netSplit}</span>` :
-                         netSplit < 0 ? `<span class="text-red">應支付 $${Math.abs(netSplit)}</span>` : `<span>已結清</span>`;
+        const s = stats[m];
+        const totalNet = Math.round(s.totalNet);
+        const poolDiff = Math.round(s.poolDiff);
+        const netLabel = totalNet > 0 ? `<span class="text-green">合併應收回 $${totalNet.toLocaleString()}</span>` :
+                         totalNet < 0 ? `<span class="text-red">合併應支付 $${Math.abs(totalNet).toLocaleString()}</span>` : `<span>合併已結清</span>`;
+        const poolDiffStr = poolDiff >= 0 ? `多繳/剩餘 +$${poolDiff.toLocaleString()}` : `少繳 -$${Math.abs(poolDiff).toLocaleString()}`;
+
         return `
           <div class="settle-row" style="flex-direction:column; align-items:flex-start; gap:4px;">
             <div style="width:100%; display:flex; justify-content:space-between;">
@@ -768,58 +859,55 @@
               <strong>${netLabel}</strong>
             </div>
             <div style="font-size:0.78rem; color:var(--muted);">
-              代墊: $${Math.round(stats[m].paidSplit)} ｜ 應攤: $${Math.round(stats[m].owedSplit)} ｜ 個人私帳: $${Math.round(stats[m].personalSpent)}
+              公費繳$${Math.round(s.poolDeposited).toLocaleString()} / 均攤$${Math.round(fairPoolShareEach).toLocaleString()} (${poolDiffStr})
+            </div>
+            <div style="font-size:0.78rem; color:var(--muted);">
+              代墊: $${Math.round(s.paidSplit).toLocaleString()} ｜ 應攤: $${Math.round(s.owedSplit).toLocaleString()} ｜ 個人私帳: $${Math.round(s.personalSpent).toLocaleString()}
             </div>
           </div>
         `;
       }).join('');
 
-      let debtors = [];
-      let creditors = [];
-      state.members.forEach(m => {
-        const net = Math.round(stats[m].paidSplit - stats[m].owedSplit);
-        if (net < -1) debtors.push({ name: m, amount: -net });
-        else if (net > 1) creditors.push({ name: m, amount: net });
-      });
+      const splitPairs = buildTransfersFromNetMap(splitNetMap);
+      const combinedPairs = buildTransfersFromNetMap(combinedNetMap);
 
-      debtors.sort((a, b) => b.amount - a.amount);
-      creditors.sort((a, b) => b.amount - a.amount);
-
-      const settlements = [];
-      const settlementPlainTexts = [];
-      let i = 0, j = 0;
-      while (i < debtors.length && j < creditors.length) {
-        const pay = Math.min(debtors[i].amount, creditors[j].amount);
-        settlements.push(`<strong>${debtors[i].name}</strong> 給 <strong>${creditors[j].name}</strong> <span class="text-blue" style="font-weight:700;">$${pay.toLocaleString()}</span>`);
-        settlementPlainTexts.push(`${debtors[i].name} 給 ${creditors[j].name} $${pay.toLocaleString()}`);
-        debtors[i].amount -= pay;
-        creditors[j].amount -= pay;
-        if (debtors[i].amount === 0) i++;
-        if (creditors[j].amount === 0) j++;
-      }
+      const splitSettlementTexts = splitPairs.map(p => `${p.from} 給 ${p.to} $${p.amount.toLocaleString()}`);
+      const combinedSettlementTexts = combinedPairs.map(p => `${p.from} 給 ${p.to} $${p.amount.toLocaleString()}`);
 
       latestSummary = {
         poolDeposit: totalDeposit,
         poolSpent: totalPoolSpent,
         poolBalance,
         splitTotal: totalSplit,
+        fairPoolShareEach,
         stats,
-        settlementTexts: settlementPlainTexts
+        splitSettlementTexts,
+        combinedSettlementTexts
       };
 
-      let poolRefundNote = '';
-      if (poolBalance > 0 && state.members.length > 0) {
-        const refundPerPerson = Math.floor(poolBalance / state.members.length);
-        poolRefundNote = `<div style="margin-top:8px; padding:8px; background:#dcfce7; border-radius:8px; font-size:0.85rem; color:#166534;">
-          💡 公費池尚餘 <strong>$${poolBalance.toLocaleString()}</strong>，若平分退還，每人可拿回 <strong>$${refundPerPerson.toLocaleString()}</strong>。
-        </div>`;
-      }
+      const splitHtml = splitPairs.length > 0
+        ? splitPairs.map(p => `<div class="settle-row"><span>🤝 <strong>${p.from}</strong> 給 <strong>${p.to}</strong> <span class="text-blue" style="font-weight:700;">$${p.amount.toLocaleString()}</span></span></div>`).join('')
+        : '<div style="color:var(--muted); font-size:0.85rem; margin-bottom:8px;">代墊帳目已平衡，無需互相轉帳。</div>';
 
-      document.getElementById('settlementList').innerHTML =
-        (settlements.length > 0
-          ? settlements.map(s => `<div class="settle-row"><span>💸 ${s}</span></div>`).join('')
-          : '<div style="color:var(--muted); font-size:0.9rem;">目前代墊帳目已平衡，無需互相轉帳。</div>')
-        + poolRefundNote;
+      const combinedHtml = combinedPairs.length > 0
+        ? combinedPairs.map(p => `<div class="settle-row"><span>⚖️ <strong>${p.from}</strong> 給 <strong>${p.to}</strong> <span class="text-green" style="font-weight:700;">$${p.amount.toLocaleString()}</span></span></div>`).join('')
+        : '<div style="color:var(--muted); font-size:0.85rem;">公費與代墊合併後已平衡。</div>';
+
+      const statusNote = poolBalance < 0
+        ? `<div class="note-box" style="background:#fee2e2; color:#991b1b;">
+            ⚠️ 目前公費池已超支 <strong>$${Math.abs(poolBalance).toLocaleString()}</strong>（每人公費均攤 <strong>$${Math.round(fairPoolShareEach).toLocaleString()}</strong>）。下方「合併結算」已自動把公費繳交不足/超支與代墊分攤一併算進轉帳建議中。
+          </div>`
+        : `<div class="note-box" style="background:#eff6ff; color:#1e40af;">
+            💡 公費池目前剩餘 <strong>$${poolBalance.toLocaleString()}</strong>（每人公費均攤 <strong>$${Math.round(fairPoolShareEach).toLocaleString()}</strong>）。若大家繳交公費金額不同或有不足，建議參考下方「<strong>公費差異＋代墊合併結算</strong>」最不易算錯。
+          </div>`;
+
+      document.getElementById('settlementList').innerHTML = `
+        <div style="font-size:0.82rem; font-weight:700; color:var(--muted); margin-bottom:6px;">一、僅算「個人代墊分攤」</div>
+        ${splitHtml}
+        <div style="font-size:0.82rem; font-weight:700; color:var(--muted); margin:10px 0 6px;">二、公費差異＋代墊合併結算（推薦）</div>
+        ${combinedHtml}
+        ${statusNote}
+      `;
     }
   </script>
 </body>

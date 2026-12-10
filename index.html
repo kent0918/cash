@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f766e">
-<title>✈️ 旅遊萬用手冊｜分帳・換算・行李・旅途工具（Firebase 同步版）</title>
+<title>✈️ 旅遊萬用手冊｜分帳・換算・行李・旅途工具（同步碼版）</title>
 <style>
     :root{
         --bg:#f1f5f4; --card:#fff; --ink:#1f2933; --sub:#64748b;
@@ -123,9 +123,7 @@
     .okbox{background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px;
            padding:9px 12px; font-size:13.5px; margin-top:10px;}
 
-    details.advanced{border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; background:#fbfdfd;}
-    details.advanced summary{cursor:pointer; font-size:13.5px; color:var(--sub); font-weight:600;}
-    .syncbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--sub); margin-top:8px;}
+    .syncbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--sub); margin-top:10px;}
     .dot{width:8px; height:8px; border-radius:50%; background:#94a3b8; display:inline-block;}
     .dot.on{background:#22c55e;}
     .hintline{font-size:12px; color:var(--sub); margin-top:6px;}
@@ -189,7 +187,7 @@
     <!-- ================= 分帳 ================= -->
     <section class="card tab-panel" data-panel="split">
         <h2>1. 成員與公費 <span class="hint">預繳金額可用台幣或外幣</span></h2>
-        <p class="tip">停止輸入約 1 秒後自動儲存。成員姓名會自動出現在下方「付款人」選單。</p>
+        <p class="tip">停止輸入後自動儲存。成員姓名會自動出現在下方「付款人」選單。</p>
         <div class="rows" id="member-rows"></div>
         <div class="btnrow">
             <button class="btn ghost" type="button" onclick="addMember()">➕ 新增成員</button>
@@ -359,32 +357,22 @@
                 <input type="text" id="my-name" placeholder="例如：小明" autocomplete="off"></div>
         </div>
 
-        <h2 style="margin-top:24px;">☁️ 雲端同步 <span class="hint">Firebase 帳號密碼登入</span></h2>
-        <p class="tip">先在 Firebase 建立專案、開啟 Email／密碼登入和 Firestore，再把設定貼在下面。團員用同一組帳號密碼登入，就能共用同一份行程資料。登入後會即時同步；沒登入時資料只存在這台裝置。</p>
-        <div class="field" style="margin-top:6px;"><label for="fb-config">Firebase 設定（JSON，貼上後按「儲存 Firebase 設定」）</label>
-            <textarea id="fb-config" rows="4" placeholder='{"apiKey":"...","authDomain":"....firebaseapp.com","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' autocomplete="off" style="font-size:12.5px;"></textarea></div>
-        <div class="btnrow">
-            <button class="btn ghost" type="button" onclick="fbSaveConfig()">💾 儲存 Firebase 設定</button>
-            <button class="btn ghost" type="button" onclick="fbClearConfig()">清除設定</button>
-        </div>
-        <div class="grid" style="margin-top:12px;">
-            <div class="field"><label for="fb-email">帳號（Email）</label>
-                <input type="email" id="fb-email" placeholder="例如：bangkok2027@example.com" autocomplete="username"></div>
-            <div class="field"><label for="fb-password">密碼（至少 6 碼）</label>
-                <input type="password" id="fb-password" placeholder="••••••••" autocomplete="current-password"></div>
+        <h2 style="margin-top:24px;">☁️ 同步碼 <span class="hint">填同一組就能多人共用</span></h2>
+        <p class="tip">不用註冊帳號、不用貼設定。跟旅伴約定同一組同步碼（例如 <b>bangkok2027</b>），輸入後就會自動連線同步；留空則只存在這台裝置。</p>
+        <div class="grid" style="margin-top:6px;">
+            <div class="field">
+                <label for="sync-code">共用同步碼</label>
+                <input type="text" id="sync-code" placeholder="例如：bangkok2027" autocomplete="off" spellcheck="false">
+            </div>
         </div>
         <div class="btnrow">
-            <button class="btn" type="button" onclick="fbLogin()">🔐 登入並同步</button>
-            <button class="btn ghost" type="button" onclick="fbRegister()">🆕 註冊新帳號</button>
-            <button class="btn ghost" type="button" onclick="fbLogout()">🚪 登出</button>
+            <button class="btn" type="button" onclick="applySyncCode(true)">🔗 套用同步碼</button>
+            <button class="btn ghost" type="button" onclick="pullRemote(true)">⬇️ 從雲端載入</button>
+            <button class="btn ghost" type="button" onclick="syncNow()">⬆️ 立即上傳</button>
+            <button class="btn ghost" type="button" onclick="clearSyncCode()">解除同步</button>
         </div>
-        <div class="hintline" id="fb-user-line">尚未登入</div>
-        <div class="btnrow">
-            <button class="btn" type="button" onclick="loadFromGist(true)">⬇️ 從雲端載入</button>
-            <button class="btn ghost" type="button" onclick="saveToGist(true)">⬆️ 上傳到雲端</button>
-        </div>
-        <div class="syncbar"><span class="dot" id="sync-dot"></span><span id="save-msg">尚未設定雲端</span></div>
-        <div class="hintline">共用方式：團員都用同一組帳號密碼登入，即共用同一份資料。不同行程請用不同帳號。</div>
+        <div class="syncbar"><span class="dot" id="sync-dot"></span><span id="save-msg">只存本機</span></div>
+        <div class="hintline" id="sync-code-hint">不同行程請用不同同步碼；也可在網址加上 <b>?sync=你的同步碼</b> 直接進入。</div>
 
         <div class="btnrow" style="margin-top:18px;">
             <button class="btn danger" type="button" onclick="clearAll()">🗑️ 清空本機資料</button>
@@ -393,7 +381,6 @@
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore-compat.js"></script>
 <script>
 /* =========================================================
@@ -482,13 +469,13 @@ const PACK_TEMPLATES = {
 };
 
 /* =========================================================
-   狀態
+   狀態與同步碼設定
    ========================================================= */
 const LS_KEY = 'travel_kit_v2';
-const LS_GH = 'travel_kit_gh';
 const LS_ME = 'travel_kit_me';
-const LS_FB = 'travel_kit_fb_config';
-/* 內建 Firebase 設定（2026-12-10 已把 kent-workspace 專案設定合併進程式，不用再貼 JSON；若設定頁另存了設定，以設定頁為準） */
+const LS_SYNC_CODE = 'travel_kit_sync_code';
+const SYNC_COLLECTION = 'travelKitRooms';
+
 const FB_BUILTIN_CONFIG = {
   apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
   authDomain: "kent-workspace.firebaseapp.com",
@@ -499,20 +486,38 @@ const FB_BUILTIN_CONFIG = {
   appId: "1:309441104197:web:a386212205c7b14a69d62c",
   measurementId: "G-G5DBDE2989"
 };
-/* Firebase 狀態：同一帳號 = 同一份行程資料（Firestore 文件 travelKit/{uid}） */
-let fbApp = null, fbAuth = null, fbDb = null, fbUser = null, fbUnsub = null;
+
+let fbApp = null, fbDb = null, fbUnsub = null;
 let fbLastPushed = '';
+let syncCode = '';
 let state = null;
 let saveTimer = null;
 let syncing = false;
 let pendingPull = false;
-let lastSyncText = '';
 
 function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
 function nowTs(){ return Date.now(); }
+function sanitizeSyncCode(raw){
+    return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+}
 
 let me = '';
 try{ me = localStorage.getItem(LS_ME) || ''; }catch(e){}
+
+function readInitialSyncCode(){
+    try{
+        const q = new URLSearchParams(location.search).get('sync');
+        if(q && sanitizeSyncCode(q)) return sanitizeSyncCode(q);
+        const h = (location.hash || '').replace(/^#/, '');
+        const hm = h.match(/(?:^|&)sync=([^&]+)/);
+        if(hm && sanitizeSyncCode(decodeURIComponent(hm[1]))) return sanitizeSyncCode(decodeURIComponent(hm[1]));
+    }catch(e){}
+    try{
+        return sanitizeSyncCode(localStorage.getItem(LS_SYNC_CODE) || '');
+    }catch(e){
+        return '';
+    }
+}
 
 function defaultState(){
     return {
@@ -526,8 +531,7 @@ function defaultState(){
         potHolder:'',
         holderTs: nowTs(),
         expenses:[ mkExpense({currency:'THB'}) ],
-        packing:[],
-        gh:{ token:'', gist:'' }
+        packing:[]
     };
 }
 
@@ -542,7 +546,6 @@ function mkExpense(o){
     };
 }
 
-/* 舊資料升級：v1 {rate,members,expenses} / v2 {trip,currencies,...} → v3（記錄級 id + ts） */
 function migrate(raw){
     if(!raw || typeof raw !== 'object') return defaultState();
     const s = defaultState();
@@ -583,7 +586,6 @@ function migrate(raw){
     return s;
 }
 
-/* ---------- 合併：以記錄為單位，取 updatedAt 較新者 ---------- */
 function mergeColl(localArr, remoteArr){
     const map = new Map();
     (localArr || []).forEach(o => { if(o && o.id) map.set(o.id, o); });
@@ -618,26 +620,40 @@ function mergeState(local, remote){
     return out;
 }
 
+function localStorageKey(){
+    return syncCode ? `${LS_KEY}__${syncCode}` : LS_KEY;
+}
+
 function loadLocal(){
     try{
-        const txt = localStorage.getItem(LS_KEY);
+        const txt = localStorage.getItem(localStorageKey()) || (syncCode ? localStorage.getItem(LS_KEY) : '');
         if(txt) return migrate(JSON.parse(txt));
     }catch(e){}
     return null;
 }
 
 function plain(s){
-    const c = JSON.parse(JSON.stringify(s));
-    c.gh = {token:'', gist:(s.gh && s.gh.gist) || ''};
-    return c;
+    return {
+        v:3,
+        trip:Object.assign({name:'', dest:'TH', start:'', end:''}, s.trip || {}),
+        tripTs:s.tripTs || 0,
+        currencies:Array.isArray(s.currencies) ? s.currencies : [],
+        curTs:s.curTs || 0,
+        rateUpdatedAt:s.rateUpdatedAt || '',
+        members:Array.isArray(s.members) ? s.members : [],
+        potHolder:s.potHolder || '',
+        holderTs:s.holderTs || 0,
+        expenses:Array.isArray(s.expenses) ? s.expenses : [],
+        packing:Array.isArray(s.packing) ? s.packing : []
+    };
 }
+
 function snapshot(){ return JSON.stringify(plain(state)); }
 
 function persist(){
-    try{ localStorage.setItem(LS_KEY, JSON.stringify(plain(state))); }catch(e){}
+    try{ localStorage.setItem(localStorageKey(), JSON.stringify(plain(state))); }catch(e){}
 }
 
-/* 編輯中就延後套用遠端變更，避免打到一半被覆蓋 */
 function isEditing(){
     const el = document.activeElement;
     if(!el || !el.closest) return false;
@@ -649,10 +665,10 @@ function scheduleSave(){
     persist();
     clearTimeout(recentTimer);
     recentTimer = setTimeout(renderRecent, 600);
-    if(!fbUser || !fbDb){ setSync('local'); return; }
+    if(!syncCode || !fbDb){ setSync('local', '只存本機'); return; }
     setSync('pending', '待同步…');
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => syncNow(), 1400);
+    saveTimer = setTimeout(() => syncNow(), 1100);
 }
 
 /* =========================================================
@@ -689,7 +705,7 @@ function setSync(mode, msg){
     if(!dot || !el) return;
     if(mode === 'ok'){ dot.classList.add('on'); el.textContent = msg || '已同步'; }
     else if(mode === 'pending'){ dot.classList.remove('on'); el.textContent = msg || '同步中…'; }
-    else if(mode === 'local'){ dot.classList.remove('on'); el.textContent = msg || '只存本機（未連雲端）'; }
+    else if(mode === 'local'){ dot.classList.remove('on'); el.textContent = msg || '只存本機'; }
     else if(mode === 'err'){ dot.classList.remove('on'); el.textContent = msg || '同步失敗'; }
 }
 
@@ -746,6 +762,7 @@ function updateTripLine(){
         : `<span class="chip">💱 <b>只用台幣</b></span>`);
     if(dc) chips.push(`<span class="chip">📅 <b>${dc.days} 天</b></span>`);
     chips.push(`<span class="chip">🙋 <b>${esc(me || '未設定名字')}</b></span>`);
+    if(syncCode) chips.push(`<span class="chip">🔗 <b>同步碼：${esc(syncCode)}</b></span>`);
     document.getElementById('trip-chips').innerHTML = chips.join('');
 
     const dl = document.getElementById('day-line');
@@ -840,7 +857,6 @@ function renderMembers(){
             const prev = prevNames.get(m);
             m.name = e.target.value;
             touch(m);
-            // 改名時，原本記在這個人身上的代墊同步換名字
             if(prev && prev !== m.name){
                 state.expenses.forEach(ex => {
                     if(ex.payer === prev){ ex.payer = m.name; touch(ex); }
@@ -978,7 +994,6 @@ function addExpense(){
     if(inputs.length) inputs[inputs.length - 1].focus();
 }
 
-/* 最近登記 */
 function renderRecent(){
     const box = document.getElementById('recent-box');
     if(!box) return;
@@ -1144,7 +1159,7 @@ function copySummary(){
     }
     const text = lines.join('\n');
     navigator.clipboard.writeText(text).then(
-        () => { setSync('local', '✅ 已複製到剪貼簿'); },
+        () => { setSync(syncCode ? 'ok' : 'local', '✅ 已複製到剪貼簿'); },
         () => { alert(text); }
     );
 }
@@ -1382,145 +1397,44 @@ function calcTip(){
 }
 
 /* =========================================================
-   雲端同步（Firebase：帳號密碼登入 + Firestore 即時同步）
-   多人共寫：同一帳號 = 同一份行程資料，讀取 → 合併 → 寫回，
-   登入後用 onSnapshot 即時收新資料，不再 12 秒輪詢。
+   雲端同步（同步碼版：填同一組同步碼即可多人共用）
    ========================================================= */
-function fbGetConfig(){
-    try{
-        const txt = localStorage.getItem(LS_FB) || '';
-        if(txt){
-            const c = JSON.parse(txt);
-            if(c && c.apiKey && c.projectId) return c;
-        }
-    }catch(e){}
-    if(typeof FB_BUILTIN_CONFIG !== 'undefined' && FB_BUILTIN_CONFIG && FB_BUILTIN_CONFIG.apiKey && FB_BUILTIN_CONFIG.projectId) return FB_BUILTIN_CONFIG;
-    return null;
-}
 function fbInit(){
-    const cfg = fbGetConfig();
-    if(!cfg || typeof firebase === 'undefined') return false;
+    if(typeof firebase === 'undefined' || !FB_BUILTIN_CONFIG || !FB_BUILTIN_CONFIG.apiKey) return false;
     try{
         if(!fbApp){
-            fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
-            fbAuth = firebase.auth();
+            fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(FB_BUILTIN_CONFIG);
             fbDb = firebase.firestore();
-            fbAuth.onAuthStateChanged(async (u) => {
-                fbUser = u || null;
-                fbUpdateUserLine();
-                if(fbUnsub){ fbUnsub(); fbUnsub = null; }
-                if(u){
-                    setSync('pending', '準備連線雲端…');
-                    fbStartListener();
-                    await pullRemote(false);
-                }else{
-                    setSync('local', '只存本機（請登入 Firebase）');
-                }
-            });
         }
         return true;
     }catch(e){
-        setSync('err', 'Firebase 設定有誤，請檢查 JSON');
+        setSync('err', '雲端連線初始化失敗');
         return false;
     }
 }
-function fbSaveConfig(){
-    const el = document.getElementById('fb-config');
-    const txt = (el && el.value || '').trim();
-    if(!txt){ alert('請先貼上 Firebase 設定 JSON'); return; }
-    try{
-        const c = JSON.parse(txt);
-        if(!c.apiKey || !c.projectId) throw new Error('bad config');
-        localStorage.setItem(LS_FB, JSON.stringify(c));
-        alert('Firebase 設定已儲存，請按「登入並同步」。');
-        location.reload();
-    }catch(e){
-        alert('設定格式不正確，請貼上完整的 firebaseConfig JSON');
+
+function roomDocRef(){
+    if(!fbDb || !syncCode) return null;
+    return fbDb.collection(SYNC_COLLECTION).doc(syncCode);
+}
+
+function stopListener(){
+    if(fbUnsub){
+        try{ fbUnsub(); }catch(e){}
+        fbUnsub = null;
     }
 }
-function fbClearConfig(){
-    if(!confirm('清除這台裝置上的 Firebase 設定？（雲端資料不會動）')) return;
-    localStorage.removeItem(LS_FB);
-    location.reload();
-}
-function fbUpdateUserLine(){
-    const el = document.getElementById('fb-user-line');
-    if(!el) return;
-    el.textContent = fbUser ? ('已登入：' + (fbUser.email || fbUser.uid)) : '尚未登入';
-}
-function fbNeedLogin(){
-    if(!fbGetConfig()){ alert('請先在設定貼上 Firebase 設定 JSON 並儲存'); return false; }
-    if(!fbApp && !fbInit()){ alert('Firebase 初始化失敗，請檢查設定'); return false; }
-    return true;
-}
-function fbCreds(){
-    return {
-        email: (document.getElementById('fb-email').value || '').trim(),
-        password: document.getElementById('fb-password').value || ''
-    };
-}
-async function fbRegister(){
-    if(!fbNeedLogin()) return;
-    const {email, password} = fbCreds();
-    if(!email || password.length < 6){ alert('請輸入 Email 與至少 6 碼密碼'); return; }
-    try{
-        setSync('pending', '註冊中…');
-        await fbAuth.createUserWithEmailAndPassword(email, password);
-        alert('註冊成功，已自動登入並開始同步。');
-    }catch(e){
-        alert('註冊失敗：' + fbErrMsg(e));
-        setSync('err', '註冊失敗');
-    }
-}
-async function fbLogin(){
-    if(!fbNeedLogin()) return;
-    const {email, password} = fbCreds();
-    if(!email || !password){ alert('請輸入帳號與密碼'); return; }
-    try{
-        setSync('pending', '登入中…');
-        await fbAuth.signInWithEmailAndPassword(email, password);
-    }catch(e){
-        alert('登入失敗：' + fbErrMsg(e));
-        setSync('err', '登入失敗，請檢查帳號密碼');
-    }
-}
-async function fbLogout(){
-    try{ if(fbAuth) await fbAuth.signOut(); }catch(e){}
-    fbUser = null;
-    if(fbUnsub){ fbUnsub(); fbUnsub = null; }
-    fbUpdateUserLine();
-    setSync('local', '已登出，只存本機');
-}
-function fbErrMsg(e){
-    const code = (e && e.code) || '';
-    if(code.includes('user-not-found') || code.includes('wrong-password') || code.includes('invalid-credential')) return '帳號或密碼錯誤';
-    if(code.includes('email-already-in-use')) return '這個 Email 已經註冊過了，請直接登入';
-    if(code.includes('invalid-email')) return 'Email 格式不正確';
-    if(code.includes('too-many-requests')) return '嘗試太多次，請稍後再試';
-    if(code.includes('operation-not-allowed')) return 'Firebase 專案尚未開啟 Email/密碼登入';
-    return (e && e.message) || '未知錯誤';
-}
-function fbDocRef(){
-    if(!fbDb || !fbUser) return null;
-    return fbDb.collection('travelKit').doc(fbUser.uid);
-}
-async function getRemote(){
-    const ref = fbDocRef();
-    if(!ref) return null;
-    const snap = await ref.get();
-    if(!snap.exists) return null;
-    const d = snap.data() || {};
-    return d.data || d;
-}
-function fbStartListener(){
-    const ref = fbDocRef();
+
+function startListener(){
+    stopListener();
+    const ref = roomDocRef();
     if(!ref) return;
     fbUnsub = ref.onSnapshot((snap) => {
         if(!snap.exists) return;
         const d = snap.data() || {};
         const remote = d.data || d;
-        const raw = JSON.stringify(remote);
-        if(raw === fbLastPushed) return;               /* 自己剛寫回的，不重複套用 */
+        const raw = JSON.stringify(plain(migrate(remote)));
+        if(raw === fbLastPushed) return;
         if(isEditing()){ pendingPull = true; return; }
         try{
             const before = snapshot();
@@ -1529,43 +1443,59 @@ function fbStartListener(){
                 state = merged;
                 persist();
                 renderAll();
-                setSync('ok', '☁️ 收到新資料 · ' + clockText());
+                setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
             }
         }catch(e){}
     }, () => {
-        setSync('err', '即時同步中斷，請按「從雲端載入」重試');
+        setSync('err', '雲端監聽中斷，請按「從雲端載入」');
     });
 }
 
-/* 檢查遠端是否有新資料並併入（不寫回） */
+async function getRemote(){
+    const ref = roomDocRef();
+    if(!ref) return null;
+    const snap = await ref.get();
+    if(!snap.exists) return null;
+    const d = snap.data() || {};
+    return d.data || d;
+}
+
 async function pullRemote(manual){
-    if(!fbUser || !fbDb){
-        if(manual) setSync('local', '還沒登入 Firebase');
+    if(!syncCode){
+        if(manual) setSync('local', '請先輸入同步碼');
+        return false;
+    }
+    if(!fbDb && !fbInit()){
+        if(manual) setSync('err', '無法連線雲端');
         return false;
     }
     if(isEditing()){ pendingPull = true; return false; }
     try{
+        setSync('pending', '載入中…');
         const remote = await getRemote();
-        if(!remote){ setSync('ok', '雲端還沒有資料'); return false; }
+        if(!remote){
+            setSync('ok', `同步碼「${syncCode}」尚無雲端資料，儲存後自動建立`);
+            return false;
+        }
         const before = snapshot();
         const merged = migrate(mergeState(state, remote));
+        state = merged;
+        persist();
+        renderAll();
         if(JSON.stringify(plain(merged)) !== before){
-            state = merged;
-            persist();
-            renderAll();
-            setSync('ok', '☁️ 收到新資料 · ' + clockText());
+            setSync('ok', `☁️ 已載入最新資料（${syncCode}）· ` + clockText());
             return true;
         }
-        setSync('ok', '☁️ 已同步 · ' + clockText());
+        setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
     }catch(e){
-        setSync('err', '讀取失敗，檢查 Firebase 設定與登入狀態');
+        setSync('err', '雲端讀取失敗，請檢查網路或同步碼');
     }
     return false;
 }
 
-/* 本機有變更時：先併遠端，再整份寫回 */
 async function syncNow(){
-    if(!fbUser || !fbDb){ persist(); setSync('local'); return; }
+    if(!syncCode){ persist(); setSync('local', '只存本機'); return; }
+    if(!fbDb && !fbInit()){ setSync('err', '無法連線雲端'); return; }
     if(syncing) return;
     syncing = true;
     setSync('pending', '同步中…');
@@ -1575,27 +1505,68 @@ async function syncNow(){
         persist();
         const payload = plain(state);
         fbLastPushed = JSON.stringify(payload);
-        await fbDocRef().set({data: payload, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
-        setSync('ok', '☁️ 已同步 · ' + clockText());
+        await roomDocRef().set({
+            code: syncCode,
+            data: payload,
+            updatedBy: me || '',
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, {merge:true});
+        setSync('ok', `☁️ 已同步（${syncCode}）· ` + clockText());
         renderRecent();
     }catch(e){
-        setSync('err', '上傳失敗，稍後自動重試');
+        setSync('err', '上傳失敗，請稍後再試');
     }
     syncing = false;
 }
 
-function startPolling(){
-    /* Firebase 用 onSnapshot 即時同步，不再輪詢；保留此函式以免舊呼叫出錯 */
-    return;
+async function applySyncCode(showAlert){
+    const inp = document.getElementById('sync-code');
+    const code = sanitizeSyncCode(inp ? inp.value : '');
+    if(!code){
+        clearSyncCode();
+        return;
+    }
+    syncCode = code;
+    if(inp) inp.value = code;
+    try{ localStorage.setItem(LS_SYNC_CODE, code); }catch(e){}
+    const localMatch = loadLocal();
+    if(localMatch) state = localMatch;
+    updateTripLine();
+    updateSyncHint();
+    renderAll();
+    fbInit();
+    startListener();
+    await pullRemote(true);
+    await syncNow();
+    if(showAlert) setSync('ok', `🔗 已連線同步碼「${syncCode}」· ` + clockText());
 }
 
-/* 設定頁按鈕（沿用原按鈕名稱，現為 Firebase 版，之前是未定義的空函式） */
-function loadFromGist(manual){ return pullRemote(manual); }
-function saveToGist(manual){ return syncNow(); }
+function clearSyncCode(){
+    stopListener();
+    syncCode = '';
+    try{ localStorage.removeItem(LS_SYNC_CODE); }catch(e){}
+    const inp = document.getElementById('sync-code');
+    if(inp) inp.value = '';
+    updateTripLine();
+    updateSyncHint();
+    setSync('local', '已解除同步，只存本機');
+}
+
+function updateSyncHint(){
+    const el = document.getElementById('sync-code-hint');
+    if(!el) return;
+    if(syncCode){
+        const shareUrl = new URL(location.href);
+        shareUrl.searchParams.set('sync', syncCode);
+        el.innerHTML = `目前同步碼：<b>${esc(syncCode)}</b> · 分享網址：<code>${esc(shareUrl.toString())}</code>`;
+    }else{
+        el.innerHTML = '不同行程請用不同同步碼；也可在網址加上 <b>?sync=你的同步碼</b> 直接進入。';
+    }
+}
 
 function clearAll(){
     if(!confirm('清空這台裝置上的資料？雲端的資料不會動。')) return;
-    localStorage.removeItem(LS_KEY);
+    try{ localStorage.removeItem(localStorageKey()); }catch(e){}
     state = defaultState();
     renderAll();
 }
@@ -1649,13 +1620,11 @@ function renderAll(){
     renderDestInfo();
     calcTip();
     checkPassport();
-    const _fbc = document.getElementById('fb-config');
-    if(_fbc && !_fbc.value){
-        try{ const _c = localStorage.getItem(LS_FB); if(_c) _fbc.value = _c; }catch(e){}
-    }
-    fbUpdateUserLine();
+    const scEl = document.getElementById('sync-code');
+    if(scEl && document.activeElement !== scEl) scEl.value = syncCode || '';
+    updateSyncHint();
     const myEl = document.getElementById('my-name');
-    if(myEl) myEl.value = me || '';
+    if(myEl && document.activeElement !== myEl) myEl.value = me || '';
 }
 
 function bindStatic(){
@@ -1696,31 +1665,42 @@ function bindStatic(){
         updateTripLine();
     };
 
-    // 編輯結束後，補做被延後的遠端更新
+    const sc = document.getElementById('sync-code');
+    if(sc){
+        sc.addEventListener('keydown', e => {
+            if(e.key === 'Enter'){ e.preventDefault(); applySyncCode(true); }
+        });
+    }
+
     document.addEventListener('focusout', () => {
         if(pendingPull){
             pendingPull = false;
-            setTimeout(() => pullRemote(false), 400);
+            setTimeout(() => pullRemote(false), 350);
         }
     });
-
-    // Firebase 版不再用網址帶 Token 的共用連結，登入狀態由 Firebase Auth 記住
 }
 
 (function init(){
+    syncCode = readInitialSyncCode();
+    if(syncCode){
+        try{ localStorage.setItem(LS_SYNC_CODE, syncCode); }catch(e){}
+    }
     state = loadLocal() || defaultState();
-    fbInit();
     bindStatic();
     renderAll();
 
-    setSync('local', '只存本機（請到設定登入 Firebase）');
-    startPolling();
+    if(syncCode){
+        fbInit();
+        startListener();
+        pullRemote(false);
+    }else{
+        setSync('local', '只存本機（到「設定」填同步碼即可多人共用）');
+    }
 
     setInterval(renderClocks, 15000);
     setInterval(updateTZDiff, 60000);
     window.addEventListener('beforeunload', persist);
 })();
-
 </script>
 </body>
 </html>

@@ -931,6 +931,15 @@ function addMember(){
     if(inputs.length) inputs[inputs.length - 1].focus();
 }
 
+/* 「我是誰」的名字自動加入共用成員名單（沒加過才加一次，同步給所有人） */
+function ensureMeMember(){
+    const name = (me || '').trim();
+    if(!name) return;
+    if(state.members.some(m => !m.del && (m.name || '').trim() === name)) return;
+    state.members.push(mkMember(name));
+    renderMembers(); refreshPayerOptions(); scheduleSave();
+}
+
 function renderExpenses(){
     const box = document.getElementById('expense-rows');
     box.innerHTML = '';
@@ -1574,6 +1583,7 @@ async function applySyncCode(showAlert){
     startListener();
     await pullRemote(true);
     await syncNow();
+    ensureMeMember();
     if(showAlert) setSync('ok', `🔗 已連線同步碼「${syncCode}」· ` + clockText());
 }
 
@@ -1701,6 +1711,7 @@ function bindStatic(){
         try{ localStorage.setItem(LS_ME, me); }catch(err){}
         updateTripLine();
     };
+    if(my) my.onchange = () => ensureMeMember();
 
     const sc = document.getElementById('sync-code');
     if(sc){
@@ -1725,6 +1736,7 @@ function bindStatic(){
     state = loadLocal() || defaultState();
     bindStatic();
     renderAll();
+    ensureMeMember();
 
     if(syncCode){
         fbInit();

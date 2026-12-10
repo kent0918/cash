@@ -203,6 +203,7 @@
         <p class="tip">日期可留空；分類只用來做統計。付款人選「公費」代表由公款支付，選名字代表個人先墊。</p>
         <div class="rows" id="expense-rows"></div>
         <button class="btn ghost" type="button" onclick="addExpense()">➕ 新增支出</button>
+        <div id="recent-box" style="margin-top:14px;"></div>
 
         <button class="btn block big" type="button" style="margin-top:16px;" onclick="calculate()">📊 開始計算分帳</button>
 
@@ -351,8 +352,15 @@
         </div>
         <div class="hintline" id="rate-msg"></div>
 
+        <h2 style="margin-top:24px;">🙋 我是誰 <span class="hint">多人共用時，標記是誰登記的</span></h2>
+        <p class="tip">這台裝置填的名字會跟著每一筆新增／修改一起存，團員各自填自己的名字就好；只影響顯示，不影響計算。</p>
+        <div class="grid" style="margin-top:6px;">
+            <div class="field"><label for="my-name">我的名字</label>
+                <input type="text" id="my-name" placeholder="例如：小明" autocomplete="off"></div>
+        </div>
+
         <h2 style="margin-top:24px;">☁️ 雲端同步 <span class="hint">用 GitHub Gist 跨裝置共用</span></h2>
-        <p class="tip">不填也可以：資料一律存在這台裝置的瀏覽器裡。要多人共用同一份帳，才需要填 Gist。</p>
+        <p class="tip">多人共用：填好後按「複製專屬連結」，把連結傳給團員，大家各自用手機就能新增／修改支出。每次儲存前會先讀雲端再合併，不會互相蓋掉；開著頁面時每 12 秒自動抓一次新資料。不填也可以，資料就只存在這台裝置。</p>
         <div class="grid" style="margin-top:6px;">
             <div class="field"><label for="gh-token">GitHub Token</label>
                 <input type="password" id="gh-token" placeholder="ghp_..." autocomplete="off"></div>
@@ -463,49 +471,121 @@ const PACK_TEMPLATES = {
    ========================================================= */
 const LS_KEY = 'travel_kit_v2';
 const LS_GH = 'travel_kit_gh';
+const LS_ME = 'travel_kit_me';
 let state = null;
 let saveTimer = null;
-let isSyncing = false;
+let syncing = false;
+let pendingPull = false;
+let lastSyncText = '';
 
-function uid(){ return Math.random().toString(36).slice(2,9); }
+function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+function nowTs(){ return Date.now(); }
+
+let me = '';
+try{ me = localStorage.getItem(LS_ME) || ''; }catch(e){}
 
 function defaultState(){
     return {
-        v:2,
+        v:3,
         trip:{ name:'', dest:'TH', start:'', end:'' },
+        tripTs: nowTs(),
         currencies:[{code:'THB', rate:0.98}],
+        curTs: nowTs(),
         rateUpdatedAt:'',
-        members:[{name:'', pool:0, poolCurrency:'TWD'},{name:'', pool:0, poolCurrency:'TWD'}],
+        members:[ mkMember(''), mkMember('') ],
         potHolder:'',
-        expenses:[{date:'', cat:'餐飲', item:'', cost:0, currency:'THB', payer:'公費'}],
+        holderTs: nowTs(),
+        expenses:[ mkExpense({currency:'THB'}) ],
         packing:[],
         gh:{ token:'', gist:'' }
     };
 }
 
-/* 舊版資料升級：{rate, members, expenses} → v2 */
+function mkMember(name){
+    return {id:uid(), name:name||'', pool:0, poolCurrency:'TWD', ts:nowTs(), by:me||'', del:false};
+}
+function mkExpense(o){
+    o = o || {};
+    return {
+        id:uid(), date:o.date||'', cat:o.cat||'餐飲', item:o.item||'', cost:Number(o.cost)||0,
+        currency:o.currency||'TWD', payer:o.payer||'公費', ts:nowTs(), by:me||'', del:false
+    };
+}
+
+/* 舊資料升級：v1 {rate,members,expenses} / v2 {trip,currencies,...} → v3（記錄級 id + ts） */
 function migrate(raw){
     if(!raw || typeof raw !== 'object') return defaultState();
     const s = defaultState();
-    if(Array.isArray(raw.members)) s.members = raw.members.map(m => ({name:m.name||'', pool:Number(m.pool)||0, poolCurrency:m.poolCurrency||'TWD'}));
-    if(Array.isArray(raw.expenses)) s.expenses = raw.expenses.map(e => ({
-        date:e.date||'', cat:e.cat||'其他', item:e.item||'', cost:Number(e.cost)||0,
-        currency:e.currency||'TWD', payer:e.payer||'公費'
-    }));
+    s.members = []; s.expenses = []; s.packing = [];
+
+    if(Array.isArray(raw.members)) raw.members.forEach(m => {
+        if(!m) return;
+        s.members.push({id:m.id||uid(), name:m.name||'', pool:Number(m.pool)||0,
+            poolCurrency:m.poolCurrency||'TWD', ts:m.ts||nowTs(), by:m.by||'', del:!!m.del});
+    });
+    if(Array.isArray(raw.expenses)) raw.expenses.forEach(e => {
+        if(!e) return;
+        s.expenses.push({id:e.id||uid(), date:e.date||'', cat:e.cat||'其他', item:e.item||'',
+            cost:Number(e.cost)||0, currency:e.currency||'TWD', payer:e.payer||'公費',
+            ts:e.ts||nowTs(), by:e.by||'', del:!!e.del});
+    });
+    if(Array.isArray(raw.packing)) raw.packing.forEach(p => {
+        if(!p || !p.text) return;
+        s.packing.push({id:p.id||uid(), text:p.text, cat:p.cat||'其他', done:!!p.done,
+            custom:!!p.custom, ts:p.ts||nowTs(), by:p.by||'', del:!!p.del});
+    });
+
     if(Array.isArray(raw.currencies) && raw.currencies.length){
-        s.currencies = raw.currencies.filter(c => c && c.code).map(c => ({code:c.code, rate:Number(c.rate)||1}));
+        s.currencies = raw.currencies.filter(c => c && c.code).map(c => ({code:c.code, rate:Number(c.rate)||0}));
     } else if(raw.rate !== undefined && Number(raw.rate) > 0){
         s.currencies = [{code:'THB', rate:Number(raw.rate)}];
     }
-    if(raw.trip) s.trip = Object.assign(s.trip, raw.trip);
-    if(raw.potHolder) s.potHolder = raw.potHolder;
-    if(Array.isArray(raw.packing)) s.packing = raw.packing.filter(p => p && p.text).map(p => ({
-        id:p.id||uid(), text:p.text, cat:p.cat||'其他', done:!!p.done, custom:!!p.custom
-    }));
+    s.curTs = raw.curTs || nowTs();
     if(raw.rateUpdatedAt) s.rateUpdatedAt = raw.rateUpdatedAt;
-    if(!s.members.length) s.members = [{name:'', pool:0, poolCurrency:'TWD'}];
-    if(!s.expenses.length) s.expenses = [{date:'', cat:'餐飲', item:'', cost:0, currency:'TWD', payer:'公費'}];
+
+    if(raw.trip) s.trip = Object.assign({name:'', dest:'TH', start:'', end:''}, raw.trip);
+    s.tripTs = raw.tripTs || nowTs();
+    if(raw.potHolder !== undefined) s.potHolder = raw.potHolder || '';
+    s.holderTs = raw.holderTs || nowTs();
+
+    if(!s.members.length) s.members = [mkMember('')];
+    if(!s.expenses.length) s.expenses = [];
     return s;
+}
+
+/* ---------- 合併：以記錄為單位，取 updatedAt 較新者 ---------- */
+function mergeColl(localArr, remoteArr){
+    const map = new Map();
+    (localArr || []).forEach(o => { if(o && o.id) map.set(o.id, o); });
+    (remoteArr || []).forEach(o => {
+        if(!o || !o.id) return;
+        const cur = map.get(o.id);
+        if(!cur || (o.ts || 0) > (cur.ts || 0)) map.set(o.id, o);
+    });
+    return [...map.values()].sort((a,b) => (a.ts||0) - (b.ts||0));
+}
+
+function mergeState(local, remote){
+    if(!remote || typeof remote !== 'object') return local;
+    const out = JSON.parse(JSON.stringify(local));
+    out.v = 3;
+    out.members = mergeColl(local.members, remote.members);
+    out.expenses = mergeColl(local.expenses, remote.expenses);
+    out.packing = mergeColl(local.packing, remote.packing);
+    if((remote.tripTs || 0) > (local.tripTs || 0)){
+        out.trip = Object.assign({}, local.trip, remote.trip || {});
+        out.tripTs = remote.tripTs;
+    }
+    if((remote.curTs || 0) > (local.curTs || 0)){
+        out.currencies = remote.currencies || local.currencies;
+        out.curTs = remote.curTs;
+        out.rateUpdatedAt = remote.rateUpdatedAt || local.rateUpdatedAt;
+    }
+    if((remote.holderTs || 0) > (local.holderTs || 0)){
+        out.potHolder = remote.potHolder || '';
+        out.holderTs = remote.holderTs;
+    }
+    return out;
 }
 
 function loadLocal(){
@@ -516,22 +596,33 @@ function loadLocal(){
     return null;
 }
 
-function strippedState(){
-    const copy = JSON.parse(JSON.stringify(state));
-    copy.gh = {token:'', gist:(state.gh && state.gh.gist) || ''};
-    return copy;
+function plain(s){
+    const c = JSON.parse(JSON.stringify(s));
+    c.gh = {token:'', gist:(s.gh && s.gh.gist) || ''};
+    return c;
 }
+function snapshot(){ return JSON.stringify(plain(state)); }
 
 function persist(){
-    try{ localStorage.setItem(LS_KEY, JSON.stringify(strippedState())); }catch(e){}
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(plain(state))); }catch(e){}
 }
 
+/* 編輯中就延後套用遠端變更，避免打到一半被覆蓋 */
+function isEditing(){
+    const el = document.activeElement;
+    if(!el || !el.closest) return false;
+    return !!el.closest('#member-rows, #expense-rows, #pack-list, #cur-rows');
+}
+
+let recentTimer = null;
 function scheduleSave(){
     persist();
-    if(!state.gh.token || !state.gh.gist) { setSync('local'); return; }
-    setSync('pending');
+    clearTimeout(recentTimer);
+    recentTimer = setTimeout(renderRecent, 600);
+    if(!state.gh.token || !state.gh.gist){ setSync('local'); return; }
+    setSync('pending', '待同步…');
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveToGist(false), 1600);
+    saveTimer = setTimeout(() => syncNow(), 1400);
 }
 
 /* =========================================================
@@ -551,22 +642,28 @@ function rateOf(code){
     if(code === 'TWD') return 1;
     const c = state.currencies.find(x => x.code === code);
     const r = c ? Number(c.rate) : 0;
-    return r > 0 ? r : 0;   // 0 = 尚未設定匯率
+    return r > 0 ? r : 0;
 }
 function toTWD(amount, code){
     const r = rateOf(code);
-    if(!r) return null;      // 無法換算
+    if(!r) return null;
     return (Number(amount)||0) * r;
+}
+function clockText(){
+    const t = new Date();
+    return String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0');
 }
 function setSync(mode, msg){
     const dot = document.getElementById('sync-dot');
     const el = document.getElementById('save-msg');
     if(!dot || !el) return;
-    if(mode === 'ok'){ dot.classList.add('on'); el.textContent = msg || '已同步到雲端'; }
-    else if(mode === 'pending'){ dot.classList.remove('on'); el.textContent = msg || '修改中…'; }
-    else if(mode === 'local'){ dot.classList.remove('on'); el.textContent = msg || '已存本機（未連雲端）'; }
+    if(mode === 'ok'){ dot.classList.add('on'); el.textContent = msg || '已同步'; }
+    else if(mode === 'pending'){ dot.classList.remove('on'); el.textContent = msg || '同步中…'; }
+    else if(mode === 'local'){ dot.classList.remove('on'); el.textContent = msg || '只存本機（未連雲端）'; }
     else if(mode === 'err'){ dot.classList.remove('on'); el.textContent = msg || '同步失敗'; }
 }
+
+function touch(obj){ obj.ts = nowTs(); obj.by = me || ''; }
 
 /* =========================================================
    行程 / 幣別
@@ -614,9 +711,11 @@ function updateTripLine(){
     const chips = [];
     chips.push(`<span class="chip">📍 <b>${esc(d.cn)}</b></span>`);
     const codes = state.currencies.map(c => c.code);
-    if(codes.length) chips.push(`<span class="chip">💱 <b>TWD → ${codes.join(' / ')}</b></span>`);
-    else chips.push(`<span class="chip">💱 <b>只用台幣</b></span>`);
+    chips.push(codes.length
+        ? `<span class="chip">💱 <b>TWD → ${codes.join(' / ')}</b></span>`
+        : `<span class="chip">💱 <b>只用台幣</b></span>`);
     if(dc) chips.push(`<span class="chip">📅 <b>${dc.days} 天</b></span>`);
+    chips.push(`<span class="chip">🙋 <b>${esc(me || '未設定名字')}</b></span>`);
     document.getElementById('trip-chips').innerHTML = chips.join('');
 
     const dl = document.getElementById('day-line');
@@ -631,27 +730,40 @@ function renderCurrencyRows(){
     if(!state.currencies.length){
         box.innerHTML = '<div class="empty">目前沒有外幣。整趟都花台幣的話，什麼都不用設。</div>';
     }
-    state.currencies.forEach((c, i) => {
+    const opts = Object.keys(CURRENCIES).filter(k => k !== 'TWD');
+    state.currencies.forEach(c => {
         const row = document.createElement('div');
         row.className = 'row cur-row';
 
+        if(!c.code || !CURRENCIES[c.code]) c.code = opts[0];
         const sel = document.createElement('select');
-        const opts = Object.keys(CURRENCIES).filter(k => k !== 'TWD');
-        if(!c.code || !opts.includes(c.code)) c.code = opts[0];
         sel.innerHTML = opts.map(k => `<option value="${k}">${k} ${CURRENCIES[k].cn}</option>`).join('');
         sel.value = c.code;
-        sel.onchange = e => { state.currencies[i].code = e.target.value; refreshAfterCurrencyChange(); };
+        sel.onchange = e => {
+            c.code = e.target.value;
+            state.curTs = nowTs();
+            renderAll(); scheduleSave();
+        };
 
         const inp = document.createElement('input');
         inp.type = 'number'; inp.step = '0.0001'; inp.inputMode = 'decimal';
         inp.value = c.rate || '';
         inp.placeholder = '1 外幣 = ? TWD';
         inp.title = '1 單位外幣等於多少台幣';
-        inp.oninput = e => { state.currencies[i].rate = Number(e.target.value) || 0; scheduleSave(); refreshAfterCurrencyChange(true); };
+        inp.oninput = e => {
+            c.rate = Number(e.target.value) || 0;
+            state.curTs = nowTs();
+            doConvert();
+            scheduleSave();
+        };
 
         const del = document.createElement('button');
         del.className = 'del'; del.type = 'button'; del.textContent = '✕';
-        del.onclick = () => { state.currencies.splice(i,1); renderCurrencyRows(); refreshAfterCurrencyChange(); };
+        del.onclick = () => {
+            state.currencies = state.currencies.filter(x => x !== c);
+            state.curTs = nowTs();
+            renderAll(); scheduleSave();
+        };
 
         row.append(sel, inp, del);
         box.appendChild(row);
@@ -666,69 +778,65 @@ function addCurrency(){
     const used = state.currencies.map(c => c.code);
     const guess = (DEST_MAP[state.trip.dest] || {}).cur;
     let code = guess && guess !== 'TWD' && !used.includes(guess) ? guess : '';
-    if(!code){
-        code = Object.keys(CURRENCIES).find(k => k !== 'TWD' && !used.includes(k)) || 'USD';
-    }
+    if(!code) code = Object.keys(CURRENCIES).find(k => k !== 'TWD' && !used.includes(k)) || 'USD';
     state.currencies.push({code, rate:0});
-    renderCurrencyRows();
-    refreshAfterCurrencyChange();
-}
-
-/* 幣別變動後，重畫所有跟幣別有關的下拉與換算 */
-function refreshAfterCurrencyChange(keepFocus){
-    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
-    document.querySelectorAll('.cur-select').forEach(sel => {
-        const cur = sel.value;
-        sel.innerHTML = codes.map(k => `<option value="${k}">${esc(curLabel(k))}</option>`).join('');
-        sel.value = codes.includes(cur) ? cur : 'TWD';
-        if(state.expenses && sel.dataset.exp){
-            state.expenses[Number(sel.dataset.exp)].currency = sel.value;
-        }
-    });
-    document.querySelectorAll('.pool-cur-select').forEach(sel => {
-        const cur = sel.value;
-        sel.innerHTML = codes.map(k => `<option value="${k}">${esc(k)}</option>`).join('');
-        sel.value = codes.includes(cur) ? cur : 'TWD';
-        if(sel.dataset.mem) state.members[Number(sel.dataset.mem)].poolCurrency = sel.value;
-    });
-    renderConvertSelects();
-    doConvert();
-    updateTripLine();
-    renderDestInfo();
+    state.curTs = nowTs();
+    renderAll(); scheduleSave();
 }
 
 /* =========================================================
    成員 / 支出
    ========================================================= */
+const prevNames = new WeakMap();
+
+function activeMembers(){ return state.members.filter(m => !m.del); }
+function activeExpenses(){ return state.expenses.filter(e => !e.del); }
+
 function renderMembers(){
     const box = document.getElementById('member-rows');
     box.innerHTML = '';
     const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
-    state.members.forEach((m, i) => {
+    const list = activeMembers();
+    if(!list.length){
+        box.innerHTML = '<div class="empty">還沒有人，按下面「新增成員」。</div>';
+    }
+    list.forEach(m => {
         const row = document.createElement('div');
         row.className = 'row member-row';
 
         const name = document.createElement('input');
         name.type = 'text'; name.placeholder = '姓名'; name.value = m.name || '';
-        name.oninput = e => { state.members[i].name = e.target.value; refreshPayerOptions(); scheduleSave(); };
+        name.oninput = e => {
+            const prev = prevNames.get(m);
+            m.name = e.target.value;
+            touch(m);
+            // 改名時，原本記在這個人身上的代墊同步換名字
+            if(prev && prev !== m.name){
+                state.expenses.forEach(ex => {
+                    if(ex.payer === prev){ ex.payer = m.name; touch(ex); }
+                });
+                if(state.potHolder === prev){ state.potHolder = m.name; state.holderTs = nowTs(); }
+            }
+            prevNames.set(m, m.name);
+            refreshPayerOptions(); scheduleSave();
+        };
+        prevNames.set(m, m.name);
 
         const pool = document.createElement('input');
         pool.type = 'number'; pool.inputMode = 'decimal'; pool.placeholder = '預繳公費';
         pool.value = m.pool || '';
-        pool.oninput = e => { state.members[i].pool = Number(e.target.value) || 0; scheduleSave(); };
+        pool.oninput = e => { m.pool = Number(e.target.value) || 0; touch(m); scheduleSave(); };
 
         const cur = document.createElement('select');
-        cur.className = 'pool-cur-select';
         cur.innerHTML = codes.map(k => `<option value="${k}">${esc(k)}</option>`).join('');
         cur.value = codes.includes(m.poolCurrency) ? m.poolCurrency : 'TWD';
-        cur.dataset.mem = i;
-        cur.onchange = e => { state.members[i].poolCurrency = e.target.value; scheduleSave(); };
+        cur.onchange = e => { m.poolCurrency = e.target.value; touch(m); scheduleSave(); };
 
         const del = document.createElement('button');
         del.className = 'del'; del.type = 'button'; del.textContent = '✕';
         del.onclick = () => {
-            if(state.members.length <= 1){ state.members[0] = {name:'', pool:0, poolCurrency:'TWD'}; }
-            else state.members.splice(i,1);
+            if(!confirm(`刪除成員「${m.name || '未命名'}」？`)) return;
+            m.del = true; touch(m);
             renderMembers(); refreshPayerOptions(); scheduleSave();
         };
 
@@ -738,56 +846,60 @@ function renderMembers(){
 }
 
 function addMember(){
-    state.members.push({name:'', pool:0, poolCurrency:'TWD'});
+    const m = mkMember('');
+    state.members.push(m);
     renderMembers(); refreshPayerOptions(); scheduleSave();
+    const inputs = document.querySelectorAll('#member-rows .member-row input[type=text]');
+    if(inputs.length) inputs[inputs.length - 1].focus();
 }
 
 function renderExpenses(){
     const box = document.getElementById('expense-rows');
     box.innerHTML = '';
     const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
+    const list = activeExpenses();
 
-    state.expenses.forEach((ex, i) => {
+    if(!list.length){
+        box.innerHTML = '<div class="empty">還沒有支出，按下面「新增支出」開始記。</div>';
+    }
+    list.forEach(ex => {
         const row = document.createElement('div');
         row.className = 'row expense-row';
 
         const date = document.createElement('input');
         date.type = 'date'; date.value = ex.date || '';
-        date.onchange = e => { state.expenses[i].date = e.target.value; scheduleSave(); };
+        date.onchange = e => { ex.date = e.target.value; touch(ex); scheduleSave(); };
 
         const cat = document.createElement('select');
         cat.innerHTML = CATS.map(c => `<option value="${c}">${CAT_ICON[c]||''} ${c}</option>`).join('');
         cat.value = CATS.includes(ex.cat) ? ex.cat : '其他';
-        cat.onchange = e => { state.expenses[i].cat = e.target.value; scheduleSave(); };
+        cat.onchange = e => { ex.cat = e.target.value; touch(ex); scheduleSave(); };
 
         const item = document.createElement('input');
         item.type = 'text'; item.placeholder = '項目（晚餐、計程車…）'; item.value = ex.item || '';
-        item.oninput = e => { state.expenses[i].item = e.target.value; scheduleSave(); };
+        item.oninput = e => { ex.item = e.target.value; touch(ex); scheduleSave(); };
 
         const cost = document.createElement('input');
         cost.type = 'number'; cost.inputMode = 'decimal'; cost.placeholder = '金額';
         cost.value = ex.cost || '';
-        cost.oninput = e => { state.expenses[i].cost = Number(e.target.value) || 0; scheduleSave(); };
+        cost.oninput = e => { ex.cost = Number(e.target.value) || 0; touch(ex); scheduleSave(); };
 
         const cur = document.createElement('select');
-        cur.className = 'cur-select';
         cur.innerHTML = codes.map(k => `<option value="${k}">${esc(curLabel(k))}</option>`).join('');
         cur.value = codes.includes(ex.currency) ? ex.currency : 'TWD';
-        cur.dataset.exp = i;
-        cur.onchange = e => { state.expenses[i].currency = e.target.value; scheduleSave(); };
+        cur.onchange = e => { ex.currency = e.target.value; touch(ex); scheduleSave(); };
 
         const payer = document.createElement('select');
         payer.className = 'payer-select';
-        payer.dataset.exp = i;
         payer.innerHTML = payerOptionsHTML(ex.payer);
         payer.value = ex.payer || '公費';
+        payer.onchange = e => { ex.payer = e.target.value; touch(ex); scheduleSave(); };
 
         const del = document.createElement('button');
         del.className = 'del'; del.type = 'button'; del.textContent = '✕';
         del.onclick = () => {
-            if(state.expenses.length <= 1){ state.expenses[0] = {date:'', cat:'其他', item:'', cost:0, currency:'TWD', payer:'公費'}; }
-            else state.expenses.splice(i,1);
-            renderExpenses(); scheduleSave();
+            ex.del = true; touch(ex);
+            renderExpenses(); renderRecent(); scheduleSave();
         };
 
         row.append(date, cat, item, cost, cur, payer, del);
@@ -796,7 +908,7 @@ function renderExpenses(){
 }
 
 function payerOptionsHTML(sel){
-    const names = state.members.map(m => m.name.trim()).filter(Boolean);
+    const names = activeMembers().map(m => m.name.trim()).filter(Boolean);
     let html = '<option value="公費">👛 公費</option>';
     names.forEach(n => { html += `<option value="${esc(n)}">👤 ${esc(n)}</option>`; });
     if(sel && sel !== '公費' && !names.includes(sel)) html += `<option value="${esc(sel)}">${esc(sel)}</option>`;
@@ -804,16 +916,11 @@ function payerOptionsHTML(sel){
 }
 
 function refreshPayerOptions(){
+    const names = activeMembers().map(m => m.name.trim()).filter(Boolean);
     document.querySelectorAll('.payer-select').forEach(sel => {
         const cur = sel.value;
         sel.innerHTML = payerOptionsHTML(cur);
-        if([...sel.options].some(o => o.value === cur)) sel.value = cur;
-        else sel.value = '公費';
-        if(sel.dataset.exp) state.expenses[Number(sel.dataset.exp)].payer = sel.value;
-    });
-    // 刪除成員後，原本由他代墊的項目回到公費
-    state.expenses.forEach(ex => {
-        if(ex.payer !== '公費' && !state.members.some(m => m.name.trim() === ex.payer)) ex.payer = '公費';
+        sel.value = [...sel.options].some(o => o.value === cur) ? cur : '公費';
     });
     renderPotHolder();
 }
@@ -821,23 +928,43 @@ function refreshPayerOptions(){
 function renderPotHolder(){
     const sel = document.getElementById('pot-holder');
     if(!sel) return;
-    const names = state.members.map(m => m.name.trim()).filter(Boolean);
+    const names = activeMembers().map(m => m.name.trim()).filter(Boolean);
     const cur = state.potHolder || '';
     sel.innerHTML = '<option value="">未指定</option>' +
         names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     sel.value = names.includes(cur) ? cur : '';
-    state.potHolder = sel.value;
 }
 
 function addExpense(){
-    const last = state.expenses[state.expenses.length - 1] || {};
-    state.expenses.push({
+    const list = activeExpenses();
+    const last = list[list.length - 1] || {};
+    const ex = mkExpense({
         date: state.trip.start || '',
-        cat: '餐飲', item:'', cost:0,
-        currency: last.currency || (state.currencies[0] ? state.currencies[0].code : 'TWD'),
-        payer: '公費'
+        currency: last.currency || (state.currencies[0] ? state.currencies[0].code : 'TWD')
     });
-    renderExpenses(); scheduleSave();
+    state.expenses.push(ex);
+    renderExpenses(); renderRecent(); scheduleSave();
+    const inputs = document.querySelectorAll('#expense-rows .expense-row input[type=text]');
+    if(inputs.length) inputs[inputs.length - 1].focus();
+}
+
+/* 最近登記 */
+function renderRecent(){
+    const box = document.getElementById('recent-box');
+    if(!box) return;
+    const list = activeExpenses().filter(e => e.cost || e.item).sort((a,b) => (b.ts||0) - (a.ts||0)).slice(0,5);
+    if(!list.length){ box.innerHTML = ''; return; }
+    box.innerHTML = `<div style="font-size:12.5px; color:var(--sub); margin-bottom:6px;">🕒 最近登記（多人共用時看誰剛加了什麼）</div>` +
+        list.map(e => {
+            const t = e.ts ? new Date(e.ts) : null;
+            const time = t ? `${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}` : '';
+            return `<div style="display:flex; gap:8px; font-size:13px; padding:5px 0; border-bottom:1px dashed #edf2f1;">
+                <span style="color:var(--sub); flex:0 0 88px;">${time}</span>
+                <span style="flex:0 0 76px;">${esc(e.by || '未具名')}</span>
+                <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(e.item || '（未填項目）')}</span>
+                <span style="font-variant-numeric:tabular-nums;">${fmt0(e.cost)} ${esc(e.currency)}</span>
+            </div>`;
+        }).join('');
 }
 
 /* =========================================================
@@ -846,17 +973,13 @@ function addExpense(){
 let lastCalc = null;
 
 function calculate(){
-    const codes = ['TWD'].concat(state.currencies.map(c => c.code).filter(Boolean));
-
-    const members = state.members
+    const members = activeMembers()
         .filter(m => m.name.trim())
         .map(m => ({name:m.name.trim(), poolPaidRaw:m.pool, poolCur:m.poolCurrency, poolPaid:0, ownSpent:0}));
 
     if(!members.length){ alert('先輸入至少一位成員姓名'); return; }
 
-    // 檢查是否有未設匯率的外幣
     const missing = new Set();
-
     members.forEach(m => {
         const t = toTWD(m.poolPaidRaw, m.poolCur);
         if(t === null){ missing.add(m.poolCur); m.poolPaid = 0; }
@@ -864,7 +987,7 @@ function calculate(){
     });
 
     let poolSpent = 0, personalSpent = 0;
-    state.expenses.forEach(ex => {
+    activeExpenses().forEach(ex => {
         const cost = Number(ex.cost) || 0;
         if(!cost) return;
         const t = toTWD(cost, ex.currency);
@@ -887,16 +1010,14 @@ function calculate(){
         m.balance = Math.round((m.totalPaid - share) * 100) / 100;
     });
 
-    // 摘要
     document.getElementById('sum-box').innerHTML = `
         <div>預收公費<span>${fmt0(totalPool)} 元</span></div>
         <div>公費已支出<span>${fmt0(poolSpent)} 元</span></div>
-        <div>公費剩餘<span>${fmt0(totalPool - poolSpent)} 元</span></div>
+        <div>公費剩餘<span>${fmt0(poolRemain)} 元</span></div>
         <div>旅程總花費<span>${fmt0(totalTrip)} 元</span></div>
         <div>每人應分攤<span>${fmt0(share)} 元</span></div>
     `;
 
-    // 每人結算
     const body = document.getElementById('res-body');
     body.innerHTML = members.map(m => {
         const b = m.balance;
@@ -907,7 +1028,6 @@ function calculate(){
                 <td class="num">${fmt0(m.ownSpent)}</td><td class="num">${fmt0(share)}</td><td>${txt}</td></tr>`;
     }).join('');
 
-    // 最少轉帳（有保管人時，所有人都跟他結）
     const holder = state.potHolder && members.some(m => m.name === state.potHolder) ? state.potHolder : '';
     let transfers;
     if(holder){
@@ -932,31 +1052,28 @@ function calculate(){
         : '<div class="empty">沒有人需要互相轉帳 🎉</div>';
     document.getElementById('settle-box').innerHTML = settleHtml;
 
-    // 分類
     const byCat = {};
     let catTotal = 0;
-    state.expenses.forEach(ex => {
+    activeExpenses().forEach(ex => {
         const t = toTWD(Number(ex.cost)||0, ex.currency);
         if(t === null || !t) return;
         const k = CATS.includes(ex.cat) ? ex.cat : '其他';
         byCat[k] = (byCat[k] || 0) + t;
         catTotal += t;
     });
-    const catHtml = Object.keys(byCat).sort((a,b) => byCat[b] - byCat[a]).map(k => {
+    document.getElementById('cat-box').innerHTML = Object.keys(byCat).sort((a,b) => byCat[b] - byCat[a]).map(k => {
         const pct = catTotal ? (byCat[k] / catTotal * 100) : 0;
         return `<div style="margin-top:10px;">
             <div class="stat-line"><span>${CAT_ICON[k]||'📦'} ${k}</span>
             <span style="font-variant-numeric:tabular-nums;">${fmt0(byCat[k])} 元 · ${pct.toFixed(0)}%</span></div>
             <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
     }).join('') || '<div class="empty">還沒有支出</div>';
-    document.getElementById('cat-box').innerHTML = catHtml;
 
     const oldWarn = document.getElementById('missing-warn');
     if(oldWarn) oldWarn.remove();
     if(missing.size){
         const box = document.createElement('div');
-        box.className = 'warn';
-        box.id = 'missing-warn';
+        box.className = 'warn'; box.id = 'missing-warn';
         box.textContent = `⚠️ 這些幣別還沒設匯率，相關金額被略過：${[...missing].join('、')}。請到「⚙️ 設定」補上。`;
         document.getElementById('result').prepend(box);
     }
@@ -966,7 +1083,6 @@ function calculate(){
     document.getElementById('result').scrollIntoView({behavior:'smooth', block:'start'});
 }
 
-/* 貪婪法：債務人 ↔ 債權人 配對，筆數接近最少 */
 function settle(members){
     const debtors = members.filter(m => m.balance < -0.5)
         .map(m => ({name:m.name, amt:-m.balance})).sort((a,b) => b.amt - a.amt);
@@ -987,8 +1103,7 @@ function settle(members){
 function copySummary(){
     if(!lastCalc){ alert('先按「開始計算分帳」'); return; }
     const lines = [`【${state.trip.name || (DEST_MAP[state.trip.dest]||{}).cn + '之旅'}】分帳結果`];
-    lines.push(`旅程總花費 ${fmt0(lastCalc.totalTrip)} 元｜每人 ${fmt0(lastCalc.share)} 元`);
-    lines.push('');
+    lines.push(`旅程總花費 ${fmt0(lastCalc.totalTrip)} 元｜每人 ${fmt0(lastCalc.share)} 元`, '');
     lastCalc.members.forEach(m => {
         const b = m.balance;
         lines.push(`${m.name}：${b < -0.5 ? '補 ' + fmt0(Math.abs(b)) : b > 0.5 ? '退 ' + fmt0(b) : '剛好平'}`);
@@ -1005,10 +1120,10 @@ function copySummary(){
 }
 
 function exportCSV(){
-    const rows = [['日期','分類','項目','金額','幣別','付款人','折合台幣']];
-    state.expenses.forEach(ex => {
+    const rows = [['日期','分類','項目','金額','幣別','付款人','折合台幣','登記人']];
+    activeExpenses().forEach(ex => {
         const t = toTWD(Number(ex.cost)||0, ex.currency);
-        rows.push([ex.date, ex.cat, ex.item, ex.cost, ex.currency, ex.payer, t === null ? '未設匯率' : Math.round(t)]);
+        rows.push([ex.date, ex.cat, ex.item, ex.cost, ex.currency, ex.payer, t === null ? '未設匯率' : Math.round(t), ex.by || '']);
     });
     const csv = rows.map(r => r.map(v => {
         const s = String(v == null ? '' : v);
@@ -1049,11 +1164,9 @@ function doConvert(){
         document.getElementById('cv-table').innerHTML = '';
         return;
     }
-    const unit = rf / rt;              // 1 from = unit to
+    const unit = rf / rt;
     line.textContent = `1 ${from} = ${fmt(unit)} ${to}`;
-    const res = amt * unit;
-    out.textContent = `${fmt(res)} ${to}`;
-
+    out.textContent = `${fmt(amt * unit)} ${to}`;
     document.getElementById('cv-th-result').textContent = `換成 ${to}`;
     const samples = [100,500,1000,5000,10000];
     document.getElementById('cv-table').innerHTML = samples.map(s =>
@@ -1064,9 +1177,9 @@ function doConvert(){
    行李清單
    ========================================================= */
 function ensurePacking(){
-    if(!state.packing.length){
+    if(!state.packing.filter(p => !p.del).length){
         PACK_TEMPLATES.base.forEach(([cat, text]) => {
-            state.packing.push({id:uid(), text, cat, done:false, custom:false});
+            state.packing.push({id:uid(), text, cat, done:false, custom:false, ts:nowTs(), by:me||'', del:false});
         });
     }
 }
@@ -1076,25 +1189,25 @@ function renderPacking(){
     const box = document.getElementById('pack-list');
     box.innerHTML = '';
     const groups = {};
-    state.packing.forEach((p, i) => {
-        (groups[p.cat] = groups[p.cat] || []).push({p, i});
+    state.packing.filter(p => !p.del).forEach(p => {
+        (groups[p.cat] = groups[p.cat] || []).push(p);
     });
     Object.keys(groups).forEach(cat => {
         const sec = document.createElement('div');
         sec.className = 'pcat';
         const h = document.createElement('h4');
-        h.textContent = `${cat}（${groups[cat].filter(g => g.p.done).length}/${groups[cat].length}）`;
+        h.textContent = `${cat}（${groups[cat].filter(p => p.done).length}/${groups[cat].length}）`;
         sec.appendChild(h);
-        groups[cat].forEach(({p, i}) => {
+        groups[cat].forEach(p => {
             const item = document.createElement('div');
             item.className = 'pitem' + (p.done ? ' done' : '');
 
             const cb = document.createElement('input');
             cb.type = 'checkbox'; cb.checked = !!p.done;
             cb.onchange = e => {
-                state.packing[i].done = e.target.checked;
-                item.classList.toggle('done', e.target.checked);
-                updatePackProgress(); refreshPackHeads(); scheduleSave();
+                p.done = e.target.checked; touch(p);
+                item.classList.toggle('done', p.done);
+                renderPacking(); scheduleSave();
             };
 
             const span = document.createElement('span');
@@ -1102,7 +1215,7 @@ function renderPacking(){
 
             const del = document.createElement('button');
             del.type = 'button'; del.textContent = '✕';
-            del.onclick = () => { state.packing.splice(i,1); renderPacking(); scheduleSave(); };
+            del.onclick = () => { p.del = true; touch(p); renderPacking(); scheduleSave(); };
 
             item.append(cb, span, del);
             sec.appendChild(item);
@@ -1112,21 +1225,20 @@ function renderPacking(){
     updatePackProgress();
 }
 
-function refreshPackHeads(){ renderPacking(); }
-
 function updatePackProgress(){
-    const total = state.packing.length;
-    const done = state.packing.filter(p => p.done).length;
-    const pct = total ? done / total * 100 : 0;
-    document.getElementById('pack-prog').style.width = pct + '%';
+    const list = state.packing.filter(p => !p.del);
+    const total = list.length;
+    const done = list.filter(p => p.done).length;
+    document.getElementById('pack-prog').style.width = (total ? done / total * 100 : 0) + '%';
     document.getElementById('pack-prog-text').textContent = `${done} / ${total} 已完成`;
 }
 
 function addTemplate(){
     const key = document.getElementById('pack-template').value;
     const list = PACK_TEMPLATES[key] || [];
+    const exist = state.packing.filter(p => !p.del).map(p => p.text);
     list.forEach(([cat, text]) => {
-        if(!state.packing.some(p => p.text === text)) state.packing.push({id:uid(), text, cat, done:false, custom:false});
+        if(!exist.includes(text)) state.packing.push({id:uid(), text, cat, done:false, custom:false, ts:nowTs(), by:me||'', del:false});
     });
     renderPacking(); scheduleSave();
 }
@@ -1135,14 +1247,14 @@ function addCustomPack(){
     const inp = document.getElementById('pack-new');
     const text = inp.value.trim();
     if(!text) return;
-    state.packing.push({id:uid(), text, cat:document.getElementById('pack-cat').value, done:false, custom:true});
+    state.packing.push({id:uid(), text, cat:document.getElementById('pack-cat').value, done:false, custom:true, ts:nowTs(), by:me||'', del:false});
     inp.value = '';
     renderPacking(); scheduleSave();
 }
 
 function resetPacking(){
     if(!confirm('清空行李清單，重新載入通用清單？')) return;
-    state.packing = [];
+    state.packing.forEach(p => { p.del = true; touch(p); });
     renderPacking(); scheduleSave();
 }
 
@@ -1228,12 +1340,8 @@ function calcTip(){
     const tax = Number(document.getElementById('tip-tax').value) || 0;
     const tipP = Number(document.getElementById('tip-rate').value) || 0;
     const ppl = Math.max(1, Number(document.getElementById('tip-people').value) || 1);
-
-    const svcAmt = bill * svc / 100;
-    const taxAmt = bill * tax / 100;
-    const tipAmt = bill * tipP / 100;
+    const svcAmt = bill * svc / 100, taxAmt = bill * tax / 100, tipAmt = bill * tipP / 100;
     const total = bill + svcAmt + taxAmt + tipAmt;
-
     document.getElementById('tip-result').innerHTML = `
         <div>服務費<span>${fmt(svcAmt)}</span></div>
         <div>稅<span>${fmt(taxAmt)}</span></div>
@@ -1244,7 +1352,7 @@ function calcTip(){
 }
 
 /* =========================================================
-   Gist 同步
+   雲端同步（多人共寫：讀取 → 合併 → 寫回）
    ========================================================= */
 function ghFields(){
     return {
@@ -1252,79 +1360,99 @@ function ghFields(){
         gist: (document.getElementById('gh-gist').value || '').trim()
     };
 }
+function gistUrl(id){ return `https://api.github.com/gists/${id}`; }
 
-async function loadFromGist(manual){
-    const {token, gist} = ghFields();
-    if(!token || !gist){
-        if(manual) setSync('local', '請先填 Token 與 Gist ID');
-        return;
-    }
-    state.gh = {token, gist};
-    localStorage.setItem(LS_GH, JSON.stringify({token, gist}));
-    setSync('pending', '正在從雲端載入…');
-    isSyncing = true;
-    try{
-        const res = await fetch(`https://api.github.com/gists/${gist}`, {
-            headers: {Authorization:`token ${token}`}, cache:'no-store'
-        });
-        if(!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        const file = data.files && (data.files['data.json'] || data.files[Object.keys(data.files)[0]]);
-        if(file && file.content){
-            state = migrate(JSON.parse(file.content));
-            state.gh = {token, gist};
-            persist();
-            renderAll();
-            setSync('ok', '☁️ 已載入雲端資料');
-        } else {
-            setSync('ok', '雲端是空的，儲存後會建立');
-        }
-    }catch(e){
-        setSync('err', '載入失敗，檢查 Token／Gist ID');
-    }
-    isSyncing = false;
+async function getRemote(token, gist){
+    const res = await fetch(gistUrl(gist), {
+        headers:{Authorization:`token ${token}`}, cache:'no-store'
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const files = data.files || {};
+    const f = files['data.json'] || files[Object.keys(files)[0]];
+    if(!f || !f.content) return null;
+    try{ return JSON.parse(f.content); }catch(e){ return null; }
 }
 
-async function saveToGist(manual){
+/* 檢查遠端是否有新資料並併入（不寫回） */
+async function pullRemote(manual){
     const {token, gist} = ghFields();
     if(!token || !gist){
-        if(manual) setSync('local', '請先填 Token 與 Gist ID');
-        persist();
-        return;
+        if(manual) setSync('local', '還沒填 Token／Gist ID');
+        return false;
     }
     state.gh = {token, gist};
     localStorage.setItem(LS_GH, JSON.stringify({token, gist}));
-    setSync('pending', '正在上傳雲端…');
+    if(isEditing()){ pendingPull = true; return false; }
+
     try{
-        const payload = {
-            files: {'data.json': {content: JSON.stringify(strippedState(), null, 2)}}
-        };
-        const res = await fetch(`https://api.github.com/gists/${gist}`, {
+        const remote = await getRemote(token, gist);
+        if(!remote){ setSync('ok', '雲端還沒有資料'); return false; }
+        const before = snapshot();
+        const merged = migrate(mergeState(state, remote));
+        merged.gh = {token, gist};
+        if(JSON.stringify(plain(merged)) !== before){
+            state = merged;
+            persist();
+            renderAll();
+            setSync('ok', '☁️ 收到新資料 · ' + clockText());
+            return true;
+        }
+        setSync('ok', '☁️ 已同步 · ' + clockText());
+    }catch(e){
+        setSync('err', '讀取失敗，檢查 Token／Gist ID');
+    }
+    return false;
+}
+
+/* 本機有變更時：先併遠端，再整份寫回 */
+async function syncNow(){
+    const {token, gist} = ghFields();
+    if(!token || !gist){ persist(); setSync('local'); return; }
+    if(syncing) return;
+    syncing = true;
+    setSync('pending', '同步中…');
+    state.gh = {token, gist};
+    localStorage.setItem(LS_GH, JSON.stringify({token, gist}));
+    try{
+        const remote = await getRemote(token, gist);
+        if(remote) state = migrate(mergeState(state, remote));
+        state.gh = {token, gist};
+        persist();
+        const res = await fetch(gistUrl(gist), {
             method:'PATCH',
             headers:{Authorization:`token ${token}`, 'Content-Type':'application/json'},
-            body: JSON.stringify(payload)
+            body: JSON.stringify({files:{'data.json':{content: JSON.stringify(plain(state), null, 2)}}})
         });
         if(!res.ok) throw new Error('HTTP ' + res.status);
-        const t = new Date();
-        setSync('ok', `☁️ 已同步 ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`);
+        setSync('ok', '☁️ 已同步 · ' + clockText());
+        renderRecent();
     }catch(e){
-        setSync('err', '上傳失敗，稍後會再試');
+        setSync('err', '上傳失敗，稍後自動重試');
     }
+    syncing = false;
+}
+
+function startPolling(){
+    setInterval(() => {
+        if(!state.gh.token || !state.gh.gist) return;
+        if(document.hidden) return;
+        pullRemote(false);
+    }, 12000);
 }
 
 function copyShareLink(){
     const {token, gist} = ghFields();
-    const base = location.origin + location.pathname;
     if(!token || !gist){ alert('先填 Token 與 Gist ID，才能產生共用連結'); return; }
-    const url = `${base}?token=${encodeURIComponent(token)}&id=${encodeURIComponent(gist)}`;
+    const url = `${location.origin + location.pathname}?token=${encodeURIComponent(token)}&id=${encodeURIComponent(gist)}`;
     navigator.clipboard.writeText(url).then(
-        () => alert('已複製。注意：這個連結等於帳號權限，只傳給信任的人。'),
+        () => alert('已複製。這條連結＝讀寫權限，只傳給這趟的團員。'),
         () => prompt('複製這個連結：', url)
     );
 }
 
 function clearAll(){
-    if(!confirm('清空這台裝置上的資料？雲端的不會動。')) return;
+    if(!confirm('清空這台裝置上的資料？雲端的資料不會動。')) return;
     localStorage.removeItem(LS_KEY);
     state = defaultState();
     renderAll();
@@ -1345,13 +1473,14 @@ async function fetchRates(){
             const r = data.rates[c.code];
             if(r > 0){ c.rate = Math.round((1 / r) * 10000) / 10000; updated++; }
         });
+        state.curTs = nowTs();
         state.rateUpdatedAt = new Date().toLocaleString('zh-TW', {hour12:false});
         renderCurrencyRows();
-        refreshAfterCurrencyChange();
+        doConvert();
         setRateMsg(`已更新 ${updated} 種幣別（1 外幣 = ? TWD）。`);
         scheduleSave();
     }catch(e){
-        setRateMsg('抓取失敗（可能是網路或額度問題），可手動填匯率。');
+        setRateMsg('抓取失敗（可能是網路問題），可手動填匯率。');
     }
 }
 function setRateMsg(t){ document.getElementById('rate-msg').textContent = t; }
@@ -1365,59 +1494,13 @@ function switchTab(name){
     window.scrollTo({top:0, behavior:'smooth'});
 }
 
-function bindStatic(){
-    document.getElementById('tabs').addEventListener('click', e => {
-        const b = e.target.closest('.tab');
-        if(b) switchTab(b.dataset.tab);
-    });
-    const tn = document.getElementById('t-name');
-    tn.oninput = e => { state.trip.name = e.target.value; updateTripLine(); scheduleSave(); };
-
-    const ds = document.getElementById('t-dest');
-    ds.onchange = e => {
-        state.trip.dest = e.target.value;
-        const d = DEST_MAP[state.trip.dest];
-        // 目的地換了就順手帶入該國幣別（已有就不重複）
-        if(d && d.cur !== 'TWD' && !state.currencies.some(c => c.code === d.cur)){
-            if(state.currencies.length === 1 && !state.currencies[0].rate) state.currencies = [];
-            state.currencies.push({code:d.cur, rate:0});
-            renderCurrencyRows(); renderMembers(); renderExpenses();
-        }
-        updateTripLine(); renderDestInfo(); refreshAfterCurrencyChange(); scheduleSave();
-    };
-
-    const ts = document.getElementById('t-start');
-    ts.onchange = e => {
-        state.trip.start = e.target.value;
-        updateTripLine(); checkPassport(); scheduleSave();
-    };
-    const te = document.getElementById('t-end');
-    te.onchange = e => {
-        state.trip.end = e.target.value;
-        updateTripLine(); checkPassport(); scheduleSave();
-    };
-
-    const ph = document.getElementById('pot-holder');
-    ph.onchange = e => { state.potHolder = e.target.value; scheduleSave(); };
-
-    // 網址參數帶 token / id 時自動連線
-    const q = new URLSearchParams(location.search);
-    const qt = q.get('token'), qid = q.get('id');
-    if(qt && qid){
-        state.gh = {token:qt, gist:qid};
-        localStorage.setItem(LS_GH, JSON.stringify(state.gh));
-        // 把金鑰從網址列清掉，避免留在瀏覽紀錄／被截圖分享
-        try{ history.replaceState(null, '', location.pathname); }catch(e){}
-    }
-}
-
 function renderAll(){
     renderTrips();
     renderCurrencyRows();
     renderMembers();
     renderExpenses();
     refreshPayerOptions();
-    renderPotHolder();
+    renderRecent();
     renderConvertSelects();
     doConvert();
     renderPacking();
@@ -1426,7 +1509,64 @@ function renderAll(){
     checkPassport();
     document.getElementById('gh-token').value = state.gh.token || '';
     document.getElementById('gh-gist').value = state.gh.gist || '';
-    if(!state.packing.length) ensurePacking();
+    const myEl = document.getElementById('my-name');
+    if(myEl) myEl.value = me || '';
+}
+
+function bindStatic(){
+    document.getElementById('tabs').addEventListener('click', e => {
+        const b = e.target.closest('.tab');
+        if(b) switchTab(b.dataset.tab);
+    });
+
+    const tn = document.getElementById('t-name');
+    tn.oninput = e => { state.trip.name = e.target.value; state.tripTs = nowTs(); updateTripLine(); scheduleSave(); };
+
+    const ds = document.getElementById('t-dest');
+    ds.onchange = e => {
+        state.trip.dest = e.target.value;
+        state.tripTs = nowTs();
+        const d = DEST_MAP[state.trip.dest];
+        if(d && d.cur !== 'TWD' && !state.currencies.some(c => c.code === d.cur)){
+            if(state.currencies.length === 1 && !state.currencies[0].rate) state.currencies = [];
+            state.currencies.push({code:d.cur, rate:0});
+            state.curTs = nowTs();
+        }
+        renderTrips(); renderAll(); scheduleSave();
+    };
+
+    const ts = document.getElementById('t-start');
+    ts.onchange = e => { state.trip.start = e.target.value; state.tripTs = nowTs(); updateTripLine(); checkPassport(); scheduleSave(); };
+
+    const te = document.getElementById('t-end');
+    te.onchange = e => { state.trip.end = e.target.value; state.tripTs = nowTs(); updateTripLine(); checkPassport(); scheduleSave(); };
+
+    const ph = document.getElementById('pot-holder');
+    ph.onchange = e => { state.potHolder = e.target.value; state.holderTs = nowTs(); scheduleSave(); };
+
+    const my = document.getElementById('my-name');
+    if(my) my.oninput = e => {
+        me = e.target.value.trim();
+        try{ localStorage.setItem(LS_ME, me); }catch(err){}
+        updateTripLine();
+    };
+
+    // 編輯結束後，補做被延後的遠端更新
+    document.addEventListener('focusout', () => {
+        if(pendingPull){
+            pendingPull = false;
+            setTimeout(() => pullRemote(false), 400);
+        }
+    });
+
+    // 網址帶 token / id 時自動連線，並把金鑰從網址列移除
+    const q = new URLSearchParams(location.search);
+    const qt = q.get('token'), qid = q.get('id');
+    if(qt && qid){
+        state.gh = {token:qt, gist:qid};
+        localStorage.setItem(LS_GH, JSON.stringify(state.gh));
+        try{ history.replaceState(null, '', location.pathname); }catch(e){}
+    }
 }
 
 (function init(){
@@ -1442,16 +1582,17 @@ function renderAll(){
     }
     bindStatic();
     renderAll();
-    setSync(state.gh.token && state.gh.gist ? 'pending' : 'local',
-            state.gh.token && state.gh.gist ? '準備連線雲端…' : '已存本機（未連雲端）');
 
-    if(state.gh.token && state.gh.gist){
-        loadFromGist(false).then(() => renderAll());
-    }
+    const linked = !!(state.gh.token && state.gh.gist);
+    setSync(linked ? 'pending' : 'local', linked ? '準備連線雲端…' : '只存本機（多人共用請到設定填 Gist）');
+    if(linked) pullRemote(false);
+    startPolling();
+
     setInterval(renderClocks, 15000);
     setInterval(updateTZDiff, 60000);
     window.addEventListener('beforeunload', persist);
 })();
+
 </script>
 </body>
 </html>
